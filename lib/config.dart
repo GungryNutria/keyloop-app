@@ -1,0 +1,40 @@
+/// Configuración de arranque. La URL de la API entra por `--dart-define`:
+///
+///     flutter run --dart-define=API_URL=https://keyloop-dev.mejsoftware.com
+///
+/// Por omisión apunta a dev. En la prueba de concepto la app NUNCA habla con
+/// producción (REQ-R27): [validarApiUrl] rechaza esa URL.
+class Config {
+  Config._();
+
+  static const urlDev = 'https://keyloop-dev.mejsoftware.com';
+  static const hostProduccion = 'keyloop.mejsoftware.com';
+
+  static const apiUrl = String.fromEnvironment('API_URL', defaultValue: urlDev);
+
+  /// Devuelve la URL normalizada (sin barra final) o lanza [ConfigInvalida].
+  static String validarApiUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        !(uri.scheme == 'http' || uri.scheme == 'https')) {
+      throw ConfigInvalida('API_URL no es una URL válida: "$url".');
+    }
+    if (uri.host.toLowerCase() == hostProduccion) {
+      throw const ConfigInvalida(
+        'API_URL apunta a producción. La prueba de concepto solo corre contra dev '
+        '($urlDev).',
+      );
+    }
+    return url.trim().replaceFirst(RegExp(r'/+$'), '');
+  }
+}
+
+class ConfigInvalida implements Exception {
+  const ConfigInvalida(this.mensaje);
+  final String mensaje;
+
+  @override
+  String toString() => 'ConfigInvalida: $mensaje';
+}
