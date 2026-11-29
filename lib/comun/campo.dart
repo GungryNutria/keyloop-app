@@ -12,6 +12,7 @@ class Campo extends StatelessWidget {
     super.key,
     required this.etiqueta,
     this.controlador,
+    this.foco,
     this.error,
     this.ayuda,
     this.teclado,
@@ -28,6 +29,7 @@ class Campo extends StatelessWidget {
 
   final String etiqueta;
   final TextEditingController? controlador;
+  final FocusNode? foco;
   final String? error;
   final String? ayuda;
   final TextInputType? teclado;
@@ -52,6 +54,7 @@ class Campo extends StatelessWidget {
         const SizedBox(height: Tk.sm),
         TextField(
           controller: controlador,
+          focusNode: foco,
           obscureText: ocultar,
           autofocus: autofocus,
           enabled: enabled,

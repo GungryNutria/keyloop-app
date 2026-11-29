@@ -25,6 +25,9 @@ class ClienteFalso implements ApiResidente {
   /// Si es true, toda llamada falla como si no hubiera internet.
   bool sinConexion = false;
 
+  /// Si es true, el código siempre responde `CODIGO_VENCIDO`.
+  bool codigoVencido = false;
+
   /// Llamadas hechas, en orden, para que las pruebas las verifiquen.
   final List<String> llamadas = [];
 
@@ -102,6 +105,13 @@ class ClienteFalso implements ApiResidente {
     String codigo,
   ) async {
     await _paso('verificarCodigo');
+    if (codigoVencido) {
+      throw const ErrorApi(
+        estado: 422,
+        codigo: 'CODIGO_VENCIDO',
+        mensaje: 'El código venció.',
+      );
+    }
     if (codigo == codigoCorrecto) return 'verificacion-$correo';
     final usados = (_intentos[correo] ?? 0) + 1;
     _intentos[correo] = usados;

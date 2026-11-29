@@ -1,4 +1,4 @@
-package com.mejsoftware.keyloop_app
+package com.mejsoftware.keyloop
 
 import io.flutter.embedding.android.FlutterActivity
 

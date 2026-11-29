@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.mejsoftware.keyloop_app"
+    namespace = "com.mejsoftware.keyloop"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.mejsoftware.keyloop_app"
+        applicationId = "com.mejsoftware.keyloop"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
