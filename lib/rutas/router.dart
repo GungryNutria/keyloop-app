@@ -68,7 +68,6 @@ GoRouter crearRouter({
         final deEntrada =
             _rutasDeEntrada.contains(ruta) ||
             ruta == '/arranque' ||
-            ruta == '/elegir-titular' ||
             ruta == '/';
         return deEntrada ? '/tags' : null;
     }
@@ -104,7 +103,7 @@ GoRouter crearRouter({
       GoRoute(path: '/aviso', builder: (_, _) => const AvisoPantalla()),
       GoRoute(
         path: '/elegir-titular',
-        builder: (_, _) => ElegirTitularPantalla(sesion: sesion),
+        builder: (_, _) => ElegirTitularPantalla(sesion: sesion, datos: datos),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => Cascaron(shell: shell),

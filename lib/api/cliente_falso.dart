@@ -10,6 +10,8 @@ import 'modelos.dart';
 ///
 /// - `maria.ejemplo@example.com`: tiene contrasena ([contrasenaMaria]) y 3 TAGs.
 /// - `ana.prueba@example.com`: primera vez; el codigo es [codigoCorrecto].
+/// - con [dosTitulares], María entra con dos titulares (Demo Norte y Demo Sur) y
+///   tiene que elegir uno (REQ-R15).
 /// - cualquier otro correo: `no_registrado`.
 class ClienteFalso implements ApiResidente {
   ClienteFalso({this.demora = Duration.zero});
@@ -34,6 +36,9 @@ class ClienteFalso implements ApiResidente {
   /// Si es true, completar un dato responde 409 `DATO_YA_CAPTURADO` (alguien más lo capturó).
   bool datoYaCapturado = false;
 
+  /// Si es true, María tiene dos titulares: entra sin uno activo y elige (REQ-R15).
+  bool dosTitulares = false;
+
   /// Llamadas hechas, en orden, para que las pruebas las verifiquen.
   final List<String> llamadas = [];
 
@@ -41,12 +46,19 @@ class ClienteFalso implements ApiResidente {
     correoMaria: _Cuenta.maria(),
     correoAna: _Cuenta.ana(),
   };
+  final _Cuenta _mariaSur = _Cuenta.mariaSur();
   final Map<String, _Cuenta> _sesiones = {};
   final Map<String, int> _intentos = {};
   int _contador = 0;
 
   _Cuenta get _actual =>
       _sesiones.values.isEmpty ? throw _sinSesion() : _sesiones.values.last;
+
+  /// Los titulares que ve la cuenta de [c] (uno, salvo [dosTitulares] en María).
+  List<TitularBreve> _titulares(_Cuenta c) =>
+      dosTitulares && c.correo == correoMaria
+      ? [_cuentas[correoMaria]!.titular, _mariaSur.titular]
+      : [c.titular];
 
   static ErrorApi _sinSesion() => const ErrorApi(
     estado: 401,
@@ -186,11 +198,13 @@ class ClienteFalso implements ApiResidente {
   SesionResidente _abrir(_Cuenta c) {
     final token = 'token-falso-${++_contador}';
     _sesiones[token] = c;
+    final varios = _titulares(c).length > 1;
     return SesionResidente(
       token: token,
       correo: c.correo,
-      titulares: [c.titular],
-      titularActivoId: c.titular.id,
+      titulares: _titulares(c),
+      titularActivoId: varios ? null : c.titular.id,
+      requiereElegirTitular: varios,
     );
   }
 
@@ -206,7 +220,7 @@ class ClienteFalso implements ApiResidente {
     final c = _actual;
     return Yo(
       correo: c.correo,
-      titulares: [c.titular],
+      titulares: _titulares(c),
       titularActivoId: c.titular.id,
     );
   }
@@ -215,11 +229,17 @@ class ClienteFalso implements ApiResidente {
   Future<Yo> elegirTitular(String titularId) async {
     await _paso('elegirTitular');
     final c = _actual;
-    if (titularId != c.titular.id) throw _noEncontrado();
+    final elegido = switch (titularId) {
+      _ when titularId == c.titular.id => c,
+      _ when _titulares(c).any((t) => t.id == titularId) =>
+        titularId == _mariaSur.titular.id ? _mariaSur : _cuentas[c.correo]!,
+      _ => throw _noEncontrado(),
+    };
+    _sesiones.updateAll((_, _) => elegido);
     return Yo(
       correo: c.correo,
-      titulares: [c.titular],
-      titularActivoId: c.titular.id,
+      titulares: _titulares(c),
+      titularActivoId: elegido.titular.id,
     );
   }
 
@@ -229,7 +249,7 @@ class ClienteFalso implements ApiResidente {
     final c = _actual;
     return Inicio(
       nombre: c.nombre,
-      privada: 'Demo Norte',
+      privada: c.titular.privada.nombre,
       tieneLogo: false,
       faltantes: c.faltantes(),
       tags: sinTags ? const [] : c.tags,
@@ -398,7 +418,7 @@ class _Cuenta {
     celular: celular,
     unidad: unidad,
     tenencia: tenencia,
-    privada: 'Demo Norte',
+    privada: titular.privada.nombre,
   );
 
   List<Faltante> faltantes() => [
@@ -479,6 +499,36 @@ class _Cuenta {
           PagoResidente(mes: '2026-09', folio: '40142', fecha: '2026-09-04'),
         ],
       },
+    );
+  }
+
+  /// El segundo titular de María cuando [ClienteFalso.dosTitulares] está activo.
+  factory _Cuenta.mariaSur() {
+    return _Cuenta(
+      correo: ClienteFalso.correoMaria,
+      nombre: 'María Ejemplo',
+      unidad: 'Calle Dos · Casa 7',
+      titular: const TitularBreve(
+        id: 'tit-maria-sur',
+        nombre: 'María Ejemplo',
+        privada: PrivadaBreve(id: 'privada-demo-sur', nombre: 'Demo Sur'),
+        unidad: 'Calle Dos · Casa 7',
+      ),
+      contrasena: ClienteFalso.contrasenaMaria,
+      celular: '871 000 0001',
+      tenencia: Tenencia.inquilino,
+      tags: const [
+        TagResidente(
+          id: 'tag-10000007',
+          numero: '10000007',
+          estadoCobranza: EstadoCobranza.ok,
+          estadoAdmin: EstadoAdmin.activo,
+          pagadoHasta: '2027-02',
+          venceEl: '2027-02-28',
+        ),
+      ],
+      vehiculos: [],
+      pagos: const {},
     );
   }
 

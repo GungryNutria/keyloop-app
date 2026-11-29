@@ -46,7 +46,13 @@ class _MisTagsPantallaState extends State<MisTagsPantalla> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    // Al cambiar de titular el encabezado debe seguirlo sin reconstruir la pestaña.
+    listenable: widget.sesion,
+    builder: _construir,
+  );
+
+  Widget _construir(BuildContext context, Widget? _) {
     final yo = widget.sesion.yo;
     final titular = yo?.titulares
         .where((t) => t.id == yo.titularActivoId)

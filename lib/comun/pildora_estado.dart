@@ -61,7 +61,10 @@ String _fraseDeCobranza(TagResidente tag) => switch (tag.estadoCobranza) {
     tag.venceEl == null
         ? 'Paga en la caja antes de que venza.'
         : 'Vence el ${fechaDeApi(tag.venceEl!)}. Paga en la caja antes de esa fecha.',
-  EstadoCobranza.moroso => 'Sigue abriendo la pluma por ahora. Paga en la caja para que no se suspenda.',
+  EstadoCobranza.moroso =>
+    tag.suspendeEl == null
+        ? 'Sigue abriendo la pluma por ahora. Paga en la caja para que no se suspenda.'
+        : 'Se suspende el ${fechaDeApi(tag.suspendeEl!)}. Paga en la caja antes de esa fecha.',
   EstadoCobranza.suspender =>
     'No abre la pluma. Paga en la caja para reactivarlo.',
   EstadoCobranza.sinPago => 'No abre la pluma. Acércate a la caja.',

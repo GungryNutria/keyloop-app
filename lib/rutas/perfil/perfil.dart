@@ -94,7 +94,14 @@ class _PerfilPantallaState extends State<PerfilPantalla> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(Tk.lg, 0, Tk.lg, Tk.lg),
                 children: [
-                  _Datos(perfil: p),
+                  _Datos(
+                    perfil: p,
+                    // REQ-R15, Q-R12: con más de un titular se puede cambiar sin cerrar sesión.
+                    alCambiarPrivada:
+                        (widget.sesion.yo?.titulares.length ?? 0) > 1
+                        ? () => context.push('/elegir-titular')
+                        : null,
+                  ),
                   const SizedBox(height: Tk.md),
                   Card(
                     child: Column(
@@ -139,8 +146,9 @@ class _PerfilPantallaState extends State<PerfilPantalla> {
 }
 
 class _Datos extends StatelessWidget {
-  const _Datos({required this.perfil});
+  const _Datos({required this.perfil, this.alCambiarPrivada});
   final Perfil perfil;
+  final VoidCallback? alCambiarPrivada;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +183,11 @@ class _Datos extends StatelessWidget {
               alCompletar: () => context.push('/completar/tenencia'),
             ),
             divisor,
-            FilaDato(etiqueta: 'Privada', valor: perfil.privada),
+            FilaDato(
+              etiqueta: 'Privada',
+              valor: perfil.privada,
+              alCambiar: alCambiarPrivada,
+            ),
           ],
         ),
       ),

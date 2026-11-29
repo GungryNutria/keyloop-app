@@ -56,4 +56,34 @@ void main() {
       'No abre la pluma. Acércate a la caja.',
     );
   });
+
+  testWidgets(
+    'C-1: Vencido con fecha dice cuándo se suspende; sin fecha, la frase de antes',
+    (tester) async {
+      for (final (tag, frase) in [
+        (
+          TagResidente(
+            id: 't',
+            numero: '1',
+            estadoCobranza: EstadoCobranza.moroso,
+            estadoAdmin: EstadoAdmin.activo,
+            suspendeEl: '2027-01-01',
+          ),
+          'Se suspende el 1 ene 2027. Paga en la caja antes de esa fecha.',
+        ),
+        (
+          _tag(EstadoCobranza.moroso),
+          'Sigue abriendo la pluma por ahora. Paga en la caja para que no se suspenda.',
+        ),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: temaKeyloop(),
+            home: Scaffold(body: Text(fraseDeEstado(tag))),
+          ),
+        );
+        expect(find.text(frase), findsOneWidget);
+      }
+    },
+  );
 }
