@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api/cliente.dart';
 import 'api/cliente_falso.dart';
 import 'config.dart';
+import 'rutas/datos.dart';
 import 'rutas/entrada/entrada.dart';
 import 'rutas/router.dart';
 import 'sesion/sesion.dart';
@@ -48,7 +49,7 @@ class _KeyloopAppState extends State<KeyloopApp> {
   late final Sesion _sesion;
   late final _router = crearRouter(
     sesion: _sesion,
-    api: _api,
+    datos: Datos(_api),
     entrada: Entrada(),
   );
   late final ApiResidente _api;

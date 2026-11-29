@@ -150,6 +150,13 @@ ThemeData temaKeyloop() {
       backgroundColor: Tk.surface,
       surfaceTintColor: Colors.transparent,
       indicatorColor: Tk.indicadorNav,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (estados) => IconThemeData(
+          color: estados.contains(WidgetState.selected)
+              ? Tk.primary
+              : Tk.inkMuted,
+        ),
+      ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (estados) => _ui(
           14,

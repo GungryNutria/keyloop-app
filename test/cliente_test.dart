@@ -226,7 +226,7 @@ void main() {
         ),
         throwsA(
           isA<ErrorApi>().having(
-            (e) => e.campos['contrasena'],
+            (e) => e.codigoDe('contrasena'),
             'campo',
             'corta',
           ),

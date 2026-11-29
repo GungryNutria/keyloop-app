@@ -94,7 +94,7 @@ class _CorreoPantallaState extends State<CorreoPantalla> {
       setState(() {
         _cargando = false;
         _error = e.estado == 400
-            ? e.campos['correo'] ?? e.mensaje
+            ? e.mensajeDe('correo') ?? e.mensaje
             : mensajeDeError(e);
       });
     }

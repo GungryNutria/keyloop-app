@@ -28,6 +28,12 @@ class ClienteFalso implements ApiResidente {
   /// Si es true, el código siempre responde `CODIGO_VENCIDO`.
   bool codigoVencido = false;
 
+  /// Si es true, Mis TAGs llega vacío (frame 17b).
+  bool sinTags = false;
+
+  /// Si es true, completar un dato responde 409 `DATO_YA_CAPTURADO` (alguien más lo capturó).
+  bool datoYaCapturado = false;
+
   /// Llamadas hechas, en orden, para que las pruebas las verifiquen.
   final List<String> llamadas = [];
 
@@ -151,7 +157,9 @@ class ClienteFalso implements ApiResidente {
         estado: 400,
         codigo: 'VALIDACION',
         mensaje: 'La contraseña no cumple las reglas.',
-        campos: {'contrasena': regla},
+        campos: [
+          CampoInvalido(campo: 'contrasena', codigo: regla, mensaje: regla),
+        ],
       );
     }
     final c = _cuentas[correo]!..contrasena = contrasena;
@@ -224,7 +232,7 @@ class ClienteFalso implements ApiResidente {
       privada: 'Demo Norte',
       tieneLogo: false,
       faltantes: c.faltantes(),
-      tags: c.tags,
+      tags: sinTags ? const [] : c.tags,
     );
   }
 
@@ -263,6 +271,13 @@ class ClienteFalso implements ApiResidente {
   @override
   Future<Perfil> completarPerfil({String? celular, Tenencia? tenencia}) async {
     await _paso('completarPerfil');
+    if (datoYaCapturado) {
+      throw const ErrorApi(
+        estado: 409,
+        codigo: 'DATO_YA_CAPTURADO',
+        mensaje: 'Ese dato ya está capturado.',
+      );
+    }
     final c = _actual;
     if ((celular != null && c.celular != null) ||
         (tenencia != null && c.tenencia != null)) {
@@ -284,6 +299,13 @@ class ClienteFalso implements ApiResidente {
     String? marcaModelo,
   }) async {
     await _paso('completarVehiculo');
+    if (datoYaCapturado) {
+      throw const ErrorApi(
+        estado: 409,
+        codigo: 'DATO_YA_CAPTURADO',
+        mensaje: 'Ese dato ya está capturado.',
+      );
+    }
     final c = _actual;
     final i = c.vehiculos.indexWhereId(id);
     if (i < 0) throw _noEncontrado();
@@ -325,7 +347,7 @@ class ClienteFalso implements ApiResidente {
   /// Mismas reglas que la API: 8 o mas caracteres y un numero.
   static String? _reglaContrasena(String s) {
     if (s.length < 8) return 'corta';
-    if (s.length > 72) return 'larga';
+    if (s.length > 128) return 'larga';
     if (!s.contains(RegExp(r'\d'))) return 'sin_numero';
     return null;
   }

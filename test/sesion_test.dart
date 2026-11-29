@@ -18,6 +18,8 @@ Future<void> entrarComoMaria(
 }
 
 void main() {
+  usarFuentesReales();
+
   testWidgets(
     'AC-UX-R3: contraseña equivocada y "Olvidé mi contraseña" sin desplazarse',
     (tester) async {
@@ -39,14 +41,14 @@ void main() {
       final almacen = AlmacenMemoria();
       await abrirApp(tester, api: api, almacen: almacen);
       await entrarComoMaria(tester);
-      expect(find.text('Mis TAGs'), findsOneWidget);
+      expect(find.textContaining('Hola,'), findsOneWidget);
       expect(almacen.token, isNotNull); // quedó guardado
 
       await cerrarApp(tester);
       await abrirApp(tester, api: api, almacen: almacen);
-      expect(find.text('Mis TAGs'), findsOneWidget);
+      expect(find.textContaining('Hola,'), findsOneWidget);
       expect(find.text('Tu acceso a la privada'), findsNothing);
-      expect(api.llamadas.last, 'yo');
+      expect(api.llamadas, contains('yo'));
     },
   );
 
@@ -56,7 +58,7 @@ void main() {
     await abrirApp(tester, api: api, almacen: almacen);
     await entrarComoMaria(tester);
     await tester.pump(const Duration(days: 400));
-    expect(find.text('Mis TAGs'), findsOneWidget);
+    expect(find.textContaining('Hola,'), findsOneWidget);
     expect(almacen.token, isNotNull);
   });
 
@@ -65,7 +67,8 @@ void main() {
     final almacen = AlmacenMemoria();
     await abrirApp(tester, api: api, almacen: almacen);
     await entrarComoMaria(tester);
-    await tocar(tester, 'Cerrar sesión');
+    await tocar(tester, 'Perfil');
+    await tocarConScroll(tester, 'Cerrar sesión');
     expect(find.text('Tu acceso a la privada'), findsOneWidget);
     expect(almacen.token, isNull);
   });
@@ -96,7 +99,7 @@ void main() {
 
     api.sinConexion = false;
     await tocar(tester, 'Reintentar');
-    expect(find.text('Mis TAGs'), findsOneWidget);
+    expect(find.textContaining('Hola,'), findsOneWidget);
   });
 
   group('Sesion', () {

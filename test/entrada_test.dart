@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'ayudas.dart';
 
 void main() {
+  usarFuentesReales();
+
   testWidgets('AC-UX-R1: Ana entra en 4 pantallas y sin código no hay camino', (
     tester,
   ) async {
@@ -31,7 +33,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Nueva1234');
     await tester.pump();
     await tocar(tester, 'Crear contraseña y entrar');
-    expect(find.text('Mis TAGs'), findsOneWidget); // 4. Mis TAGs
+    expect(find.textContaining('Hola,'), findsOneWidget); // 4. Mis TAGs
     await cerrarApp(tester);
   });
 

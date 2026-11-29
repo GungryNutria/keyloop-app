@@ -1,8 +1,21 @@
-// Modelos del cliente, escritos a mano a partir de plan.md, seccion Contratos
-// (/api/v1/residente). Cuando llegue el openapi.json del backend, se ajustan
-// aqui: cada clase se corresponde con un DTO y tiene su fromJson.
+// Modelos del cliente, escritos a mano y verificados contra el openapi.json de
+// keyloop-api (feat/002-residentes, 2026-11-29). Cada clase se corresponde con
+// un DTO y tiene su fromJson.
 // Los codigos desconocidos del servidor no rompen la app: caen en un valor
 // por omision (ver cada enum) en lugar de lanzar.
+
+/// Un campo inválido de un 400 `VALIDACION`: `campos: [{ campo, codigo, mensaje }]`
+/// (verificado en el openapi.json y en `keyloop-api` feat/002-residentes).
+class CampoInvalido {
+  const CampoInvalido({
+    required this.campo,
+    required this.codigo,
+    required this.mensaje,
+  });
+  final String campo;
+  final String codigo;
+  final String mensaje;
+}
 
 /// Error de la API: { codigo, mensaje, campos?, detalles? } (convencion de la 001).
 class ErrorApi implements Exception {
@@ -10,7 +23,7 @@ class ErrorApi implements Exception {
     required this.estado,
     required this.codigo,
     required this.mensaje,
-    this.campos = const {},
+    this.campos = const [],
     this.detalles = const {},
   });
 
@@ -18,11 +31,10 @@ class ErrorApi implements Exception {
   final int estado;
   final String codigo;
   final String mensaje;
+  final List<CampoInvalido> campos;
 
-  /// campos[contrasena] = 'corta' | 'sin_numero' | 'larga' ...
-  final Map<String, String> campos;
-
-  /// detalles.reintentarEnSegundos, detalles.intentosRestantes ...
+  /// detalles.reintentarEnSegundos (429), detalles.intentosRestantes (422),
+  /// detalles.campos (409 `DATO_YA_CAPTURADO`: lista de nombres)...
   final Map<String, dynamic> detalles;
 
   static const sinConexionCodigo = 'SIN_CONEXION';
@@ -35,15 +47,32 @@ class ErrorApi implements Exception {
   int? get reintentarEnSegundos => _entero(detalles['reintentarEnSegundos']);
   int? get intentosRestantes => _entero(detalles['intentosRestantes']);
 
+  CampoInvalido? campo(String nombre) {
+    for (final c in campos) {
+      if (c.campo == nombre) return c;
+    }
+    return null;
+  }
+
+  String? codigoDe(String nombre) => campo(nombre)?.codigo;
+  String? mensajeDe(String nombre) => campo(nombre)?.mensaje;
+
   factory ErrorApi.desdeJson(int estado, Object? cuerpo) {
     if (cuerpo is Map<String, dynamic>) {
       return ErrorApi(
         estado: estado,
         codigo: cuerpo['codigo'] as String? ?? 'ERROR',
         mensaje: cuerpo['mensaje'] as String? ?? 'Ocurrió un error.',
-        campos: (cuerpo['campos'] as Map<String, dynamic>? ?? const {}).map(
-          (k, v) => MapEntry(k, v.toString()),
-        ),
+        campos: (cuerpo['campos'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(
+              (c) => CampoInvalido(
+                campo: c['campo'].toString(),
+                codigo: c['codigo'].toString(),
+                mensaje: c['mensaje']?.toString() ?? '',
+              ),
+            )
+            .toList(),
         detalles: cuerpo['detalles'] as Map<String, dynamic>? ?? const {},
       );
     }
