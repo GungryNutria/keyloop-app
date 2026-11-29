@@ -7,6 +7,9 @@
 class Config {
   Config._();
 
+  /// Versión que muestra el Perfil (la de pubspec.yaml; se actualiza a mano).
+  static const versionApp = '0.1.0 (1)';
+
   static const urlDev = 'https://keyloop-dev.mejsoftware.com';
   static const hostProduccion = 'keyloop.mejsoftware.com';
 

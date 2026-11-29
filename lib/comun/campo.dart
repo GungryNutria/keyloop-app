@@ -21,6 +21,7 @@ class Campo extends StatelessWidget {
     this.enabled = true,
     this.autofill,
     this.accion,
+    this.capitalizacion = TextCapitalization.none,
     this.formatos,
     this.alCambiar,
     this.alEnviar,
@@ -38,6 +39,7 @@ class Campo extends StatelessWidget {
   final bool enabled;
   final Iterable<String>? autofill;
   final TextInputAction? accion;
+  final TextCapitalization capitalizacion;
   final List<TextInputFormatter>? formatos;
   final ValueChanged<String>? alCambiar;
   final ValueChanged<String>? alEnviar;
@@ -60,6 +62,7 @@ class Campo extends StatelessWidget {
           enabled: enabled,
           keyboardType: teclado,
           textInputAction: accion,
+          textCapitalization: capitalizacion,
           autofillHints: autofill,
           inputFormatters: formatos,
           onChanged: alCambiar,

@@ -1,16 +1,22 @@
 import 'package:go_router/go_router.dart';
 
-import '../api/cliente.dart';
+import '../api/modelos.dart';
 import '../sesion/sesion.dart';
 import 'arranque.dart';
 import 'aviso.dart';
+import 'cascaron.dart';
+import 'completar/completar.dart';
+import 'datos.dart';
 import 'elegir_titular.dart';
 import 'entrada/codigo.dart';
 import 'entrada/contrasena.dart';
 import 'entrada/correo.dart';
 import 'entrada/entrada.dart';
 import 'entrada/nueva_contrasena.dart';
+import 'perfil/perfil.dart';
+import 'tags/detalle_tag.dart';
 import 'tags/mis_tags.dart';
+import 'vehiculos/vehiculos.dart';
 
 const _rutasDeEntrada = {
   '/correo',
@@ -19,14 +25,17 @@ const _rutasDeEntrada = {
   '/nueva-contrasena',
 };
 
-/// T-9 agrega la barra de 3 pestañas (`StatefulShellRoute`) y las pantallas con sesión.
 /// La redirección sale del estado de la sesión: sin sesión todo lleva a Correo y con
-/// sesión todo lo de entrada lleva a Mis TAGs.
+/// sesión todo lo de entrada lleva a Mis TAGs. Con sesión hay tres pestañas que
+/// conservan su estado (`StatefulShellRoute`); Detalle del TAG y Completar se abren
+/// encima, sin la barra de pestañas.
 GoRouter crearRouter({
   required Sesion sesion,
-  required ApiResidente api,
+  required Datos datos,
   required Entrada entrada,
 }) {
+  final api = datos.api;
+
   String? redirigir(GoRouterState estado) {
     final ruta = estado.matchedLocation;
     // El aviso se alcanza con y sin sesión (AC-UX-R18).
@@ -51,6 +60,11 @@ GoRouter crearRouter({
       case EstadoSesion.elegirTitular:
         return ruta == '/elegir-titular' ? null : '/elegir-titular';
       case EstadoSesion.activa:
+        // Cambiar contraseña desde el Perfil reutiliza el código y la contraseña nueva.
+        if (entrada.cambiandoContrasena &&
+            (ruta == '/codigo' || ruta == '/nueva-contrasena')) {
+          return null;
+        }
         final deEntrada =
             _rutasDeEntrada.contains(ruta) ||
             ruta == '/arranque' ||
@@ -92,9 +106,56 @@ GoRouter crearRouter({
         path: '/elegir-titular',
         builder: (_, _) => ElegirTitularPantalla(sesion: sesion),
       ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => Cascaron(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/tags',
+                builder: (_, _) =>
+                    MisTagsPantalla(sesion: sesion, datos: datos),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/vehiculos',
+                builder: (_, _) => VehiculosPantalla(datos: datos),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/perfil',
+                builder: (_, _) => PerfilPantalla(
+                  sesion: sesion,
+                  datos: datos,
+                  entrada: entrada,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(
-        path: '/tags',
-        builder: (_, _) => MisTagsPantalla(sesion: sesion),
+        path: '/tags/:id',
+        builder: (_, estado) =>
+            DetalleTagPantalla(id: estado.pathParameters['id']!, datos: datos),
+      ),
+      GoRoute(
+        path: '/completar/:campo',
+        redirect: (_, estado) =>
+            CampoFaltante.desde(estado.pathParameters['campo']) == null
+            ? '/tags'
+            : null,
+        builder: (_, estado) => CompletarPantalla(
+          campo: CampoFaltante.desde(estado.pathParameters['campo'])!,
+          vehiculoId: estado.uri.queryParameters['v'],
+          datos: datos,
+        ),
       ),
     ],
   );

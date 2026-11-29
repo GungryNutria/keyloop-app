@@ -1,0 +1,96 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../api/cliente.dart';
+import '../../api/modelos.dart';
+import '../../comun/campo_contrasena.dart';
+import '../../comun/errores.dart';
+import '../../tema/tema.dart';
+import '../../tema/tokens.dart';
+
+/// Diálogo de confirmación de eliminar la cuenta (REQ-R11, REQ-R24): explica que los
+/// TAGs y los datos siguen en la caja y pide la contraseña. Devuelve `true` si se borró.
+class DialogoEliminarCuenta extends StatefulWidget {
+  const DialogoEliminarCuenta({super.key, required this.api});
+  final ApiResidente api;
+
+  @override
+  State<DialogoEliminarCuenta> createState() => _DialogoEliminarCuentaState();
+}
+
+class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
+  final _ctrl = TextEditingController();
+  String? _error;
+  bool _borrando = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _eliminar() async {
+    if (_ctrl.text.isEmpty || _borrando) return;
+    setState(() {
+      _borrando = true;
+      _error = null;
+    });
+    try {
+      await widget.api.eliminarCuenta(_ctrl.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ErrorApi catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _borrando = false;
+        _error = e.codigo == 'CONTRASENA_INCORRECTA'
+            ? mensajeContrasenaIncorrecta
+            : mensajeDeError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: Text('Eliminar mi cuenta', style: Estilos.tituloBarra),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Se borrará tu acceso a la app: tu correo y tu contraseña. '
+            'Tus TAGs y tus datos siguen en la caja y no se borran.',
+            style: Estilos.cuerpo,
+          ),
+          const SizedBox(height: Tk.md),
+          Text('Para confirmar, escribe tu contraseña.', style: Estilos.apoyo),
+          const SizedBox(height: Tk.sm),
+          CampoContrasena(
+            controlador: _ctrl,
+            autofocus: true,
+            enabled: !_borrando,
+            error: _error,
+            alCambiar: (_) => setState(() => _error = null),
+            alEnviar: (_) => _eliminar(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _borrando ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        OutlinedButton(
+          onPressed: _ctrl.text.isEmpty || _borrando ? null : _eliminar,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Tk.error,
+            side: const BorderSide(color: Tk.error),
+            minimumSize: const Size(48, 48),
+            textStyle: Estilos.boton,
+          ),
+          child: Text(_borrando ? 'Eliminando…' : 'Eliminar cuenta'),
+        ),
+      ],
+    );
+  }
+}

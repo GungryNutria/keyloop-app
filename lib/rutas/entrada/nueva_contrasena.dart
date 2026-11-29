@@ -59,8 +59,12 @@ class _NuevaContrasenaPantallaState extends State<NuevaContrasenaPantalla> {
         verificacion: widget.entrada.verificacion!,
         contrasena: _ctrl.text,
       );
-      await widget.sesion.entrar(r);
+      final cambio = widget.entrada.cambiandoContrasena;
       widget.entrada.limpiar();
+      await widget.sesion.entrar(r);
+      // Con la sesión ya abierta, el redirect solo mira la pantalla de abajo (Perfil):
+      // al cambiar la contraseña hay que volver a Mis TAGs de forma explícita.
+      if (cambio && mounted) context.go('/tags');
     } on ErrorApi catch (e) {
       if (!mounted) return;
       if (e.codigo == 'CUENTA_YA_EXISTE') {
@@ -70,7 +74,7 @@ class _NuevaContrasenaPantallaState extends State<NuevaContrasenaPantalla> {
       setState(() {
         _guardando = false;
         _verificacionVencida = e.codigo == 'VERIFICACION_INVALIDA';
-        _error = switch (e.campos['contrasena']) {
+        _error = switch (e.codigoDe('contrasena')) {
           'corta' => 'Usa 8 caracteres o más.',
           'sin_numero' => 'Agrega al menos un número.',
           'larga' => 'La contraseña es demasiado larga.',

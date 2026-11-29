@@ -52,8 +52,8 @@ class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
         widget.entrada.correo,
         _ctrl.text,
       );
-      await widget.sesion.entrar(r);
       widget.entrada.limpiar();
+      await widget.sesion.entrar(r);
     } on ErrorApi catch (e) {
       if (!mounted) return;
       setState(() {

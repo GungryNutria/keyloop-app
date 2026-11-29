@@ -12,6 +12,9 @@ class Entrada {
   /// Prueba de que el código se validó; sin ella no se puede fijar contraseña (AC-UX-R1).
   String? verificacion;
 
+  /// Cambiar contraseña desde el Perfil: ya hay sesión y se reutilizan código y contraseña.
+  bool cambiandoContrasena = false;
+
   void guardarCodigo(RespuestaCodigo r) {
     correoEnmascarado = r.correoEnmascarado;
     reenviarEnSegundos = r.reenviarEnSegundos;
@@ -24,5 +27,6 @@ class Entrada {
     proposito = Proposito.activar;
     correoEnmascarado = null;
     verificacion = null;
+    cambiandoContrasena = false;
   }
 }

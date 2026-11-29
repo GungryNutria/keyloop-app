@@ -16,6 +16,8 @@ Future<void> escribirCodigo(WidgetTester tester, String codigo) async {
 }
 
 void main() {
+  usarFuentesReales();
+
   testWidgets('AC-UX-R4: cuenta regresiva visible y reenvío al llegar a 0:00', (
     tester,
   ) async {
@@ -130,7 +132,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'abcdefg1');
       await tester.pump();
       await tocar(tester, 'Guardar contraseña y entrar');
-      expect(find.text('Mis TAGs'), findsOneWidget);
+      expect(find.textContaining('Hola,'), findsOneWidget);
       await cerrarApp(tester);
     },
   );

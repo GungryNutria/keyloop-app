@@ -50,7 +50,12 @@ InfoCobranza infoCobranza(EstadoCobranza e) => switch (e) {
 };
 
 /// La frase que responde si abre la pluma (frames 08 a 10).
-String fraseDeEstado(TagResidente tag) => switch (tag.estadoCobranza) {
+String fraseDeEstado(TagResidente tag) => tag.estadoAdmin != EstadoAdmin.activo
+    // Q-R11 [A]: un TAG sacado o pendiente de activar no abre, diga lo que diga la cobranza.
+    ? 'No abre la pluma. Acércate a la caja.'
+    : _fraseDeCobranza(tag);
+
+String _fraseDeCobranza(TagResidente tag) => switch (tag.estadoCobranza) {
   EstadoCobranza.ok => 'Abre la pluma.',
   EstadoCobranza.avisar =>
     tag.venceEl == null
