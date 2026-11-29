@@ -14,6 +14,7 @@ class FilaDato extends StatelessWidget {
     this.valor,
     this.mono = false,
     this.alCompletar,
+    this.alCambiar,
   });
 
   final String etiqueta;
@@ -24,6 +25,9 @@ class FilaDato extends StatelessWidget {
 
   /// Se llama al tocar Completar; solo se muestra si [valor] es nulo.
   final VoidCallback? alCompletar;
+
+  /// Se llama al tocar Cambiar; el botón se muestra cuando hay valor y [alCambiar] no es nulo.
+  final VoidCallback? alCambiar;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +70,16 @@ class FilaDato extends StatelessWidget {
               child: TextButton(
                 onPressed: alCompletar,
                 child: const Text('Completar'),
+              ),
+            ),
+          if (!falta && alCambiar != null)
+            Semantics(
+              button: true,
+              label: 'Cambiar ${etiqueta.toLowerCase()}',
+              excludeSemantics: true,
+              child: TextButton(
+                onPressed: alCambiar,
+                child: const Text('Cambiar'),
               ),
             ),
         ],

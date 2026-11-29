@@ -92,7 +92,7 @@ void main() {
       );
       expect(
         find.text(
-          'Sigue abriendo la pluma por ahora. Paga en la caja para que no se suspenda.',
+          'Se suspende el 1 ene 2027. Paga en la caja antes de esa fecha.',
         ),
         findsOneWidget,
       );

@@ -35,6 +35,54 @@ void main() {
     },
   );
 
+  testWidgets('C-2: con un solo titular el Perfil no ofrece Cambiar', (
+    tester,
+  ) async {
+    await abrirApp(tester);
+    await entrarComoMaria(tester);
+    await tocar(tester, 'Perfil');
+    expect(find.text('Cambiar'), findsNothing);
+  });
+
+  testWidgets(
+    'C-2: con dos titulares, Cambiar abre "Elige qué ver", vuelve a Mis TAGs con el titular elegido y la app lo recuerda',
+    (tester) async {
+      final api = ClienteFalso()..dosTitulares = true;
+      await abrirApp(tester, api: api);
+      await escribirCorreo(tester, ClienteFalso.correoMaria);
+      await tocar(tester, 'Continuar');
+      await tester.enterText(
+        find.byType(TextField),
+        ClienteFalso.contrasenaMaria,
+      );
+      await tester.pump();
+      await tocar(tester, 'Entrar');
+
+      // Entra sin titular activo: elige Demo Norte.
+      expect(find.text('Elige qué ver'), findsOneWidget);
+      await tocar(tester, 'Demo Norte · Calle Uno · Torre A · 101');
+      expect(find.text('10000001'), findsOneWidget);
+
+      await tocar(tester, 'Perfil');
+      expect(find.text('Demo Norte'), findsOneWidget);
+      await tocar(tester, 'Cambiar');
+      expect(find.text('Elige qué ver'), findsOneWidget);
+
+      await tocar(tester, 'Demo Sur · Calle Dos · Casa 7');
+      expect(find.text('Elige qué ver'), findsNothing);
+      expect(find.text('Hola, María'), findsOneWidget);
+      expect(find.text('Demo Sur'), findsOneWidget);
+      expect(find.text('10000007'), findsOneWidget);
+      expect(find.text('10000001'), findsNothing);
+
+      // Recordado: el Perfil ya habla de Demo Sur y /residente/yo lo confirma.
+      await tocar(tester, 'Perfil');
+      expect(find.text('Demo Sur'), findsOneWidget);
+      expect((await api.yo()).titularActivoId, 'tit-maria-sur');
+      expect(api.llamadas, contains('elegirTitular'));
+    },
+  );
+
   testWidgets('AC-UX-R18: el aviso de privacidad está a un toque del Perfil', (
     tester,
   ) async {

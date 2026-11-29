@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,12 +8,18 @@ import '../comun/pantalla_entrada.dart';
 import '../sesion/sesion.dart';
 import '../tema/tema.dart';
 import '../tema/tokens.dart';
+import 'datos.dart';
 
 /// Selector simple cuando un correo tiene varios titulares (Q-R12, REQ-R15).
 /// En el PoC basta con que funcione; el diseño fino va antes de publicar.
 class ElegirTitularPantalla extends StatefulWidget {
-  const ElegirTitularPantalla({super.key, required this.sesion});
+  const ElegirTitularPantalla({
+    super.key,
+    required this.sesion,
+    required this.datos,
+  });
   final Sesion sesion;
+  final Datos datos;
 
   @override
   State<ElegirTitularPantalla> createState() => _ElegirTitularPantallaState();
@@ -30,6 +37,9 @@ class _ElegirTitularPantallaState extends State<ElegirTitularPantalla> {
     });
     try {
       await widget.sesion.elegirTitular(t.id);
+      // Desde el Perfil la sesión ya estaba activa: las pantallas recargan y se vuelve a Mis TAGs.
+      widget.datos.invalidar();
+      if (mounted) context.go('/tags');
     } on ErrorApi catch (e) {
       if (!mounted) return;
       setState(() {
