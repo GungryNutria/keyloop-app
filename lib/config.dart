@@ -12,6 +12,9 @@ class Config {
 
   static const apiUrl = String.fromEnvironment('API_URL', defaultValue: urlDev);
 
+  /// `--dart-define=USAR_FALSO=true`: usa el cliente falso (datos F1-R) sin red.
+  static const usarFalso = bool.fromEnvironment('USAR_FALSO');
+
   /// Devuelve la URL normalizada (sin barra final) o lanza [ConfigInvalida].
   static String validarApiUrl(String url) {
     final uri = Uri.tryParse(url.trim());

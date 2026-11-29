@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api/cliente.dart';
+import 'api/cliente_falso.dart';
 import 'config.dart';
+import 'rutas/entrada/entrada.dart';
 import 'rutas/router.dart';
+import 'sesion/sesion.dart';
 import 'tema/tema.dart';
 import 'tema/tokens.dart';
 
@@ -15,21 +19,62 @@ void main() {
     runApp(_ArranqueRechazado(e.mensaje));
     return;
   }
-  runApp(KeyloopApp(urlApi: urlApi));
+  runApp(KeyloopApp(urlApi: urlApi, usarFalso: Config.usarFalso));
 }
 
 class KeyloopApp extends StatefulWidget {
-  const KeyloopApp({super.key, required this.urlApi});
+  const KeyloopApp({
+    super.key,
+    required this.urlApi,
+    this.usarFalso = false,
+    this.api,
+    this.almacen,
+  });
 
   final String urlApi;
+
+  /// `--dart-define=USAR_FALSO=true`: datos F1-R en memoria, sin tocar la red.
+  final bool usarFalso;
+
+  /// Para pruebas: un cliente y un almacén ya armados.
+  final ApiResidente? api;
+  final AlmacenToken? almacen;
 
   @override
   State<KeyloopApp> createState() => _KeyloopAppState();
 }
 
 class _KeyloopAppState extends State<KeyloopApp> {
-  // T-8 crea aquí la sesión y el ClienteHttp con su token.
-  late final _router = crearRouter(urlApi: widget.urlApi);
+  late final Sesion _sesion;
+  late final _router = crearRouter(
+    sesion: _sesion,
+    api: _api,
+    entrada: Entrada(),
+  );
+  late final ApiResidente _api;
+
+  @override
+  void initState() {
+    super.initState();
+    _api =
+        widget.api ??
+        (widget.usarFalso
+            ? ClienteFalso()
+            : ClienteHttp(
+                urlBase: widget.urlApi,
+                token: () => _sesion.token,
+                alNoAutorizado: () => _sesion.expulsar(),
+              ));
+    _sesion = Sesion(api: _api, almacen: widget.almacen ?? AlmacenSeguro());
+    _sesion.iniciar();
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    _sesion.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
