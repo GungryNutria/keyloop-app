@@ -38,3 +38,5 @@ class ConfigInvalida implements Exception {
   @override
   String toString() => 'ConfigInvalida: $mensaje';
 }
+
+int roto() => 'x';
