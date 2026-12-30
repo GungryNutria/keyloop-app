@@ -45,6 +45,11 @@ class ErrorApi implements Exception {
 
   bool get sinConexion => estado == 0;
 
+  /// No se sabe si la API hizo lo que se le pidio: la respuesta no llego, fallo el
+  /// servidor o no se entiende. Un 4xx, en cambio, lo rechazo.
+  bool get resultadoIncierto =>
+      sinConexion || estado >= 500 || codigo == respuestaInvalidaCodigo;
+
   /// En una ruta con sesion: la sesion ya no vale. `CONTRASENA_INCORRECTA` es de
   /// quien confirma su contrasena (cambiarla, eliminar la cuenta) y no la cierra.
   bool get noAutorizado => estado == 401 && codigo != 'CONTRASENA_INCORRECTA';
