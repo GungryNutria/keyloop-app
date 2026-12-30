@@ -345,6 +345,22 @@ void main() {
       expect(visor.hechos, isEmpty);
     });
 
+    testWidgets('si la sesión vence mientras descarga, tampoco', (
+      tester,
+    ) async {
+      final api = _Lenta();
+      final visor = VisorFalso();
+      await abrir(tester, api: api, visor: visor, alto: 900);
+      await tester.tap(boton(_verPdf));
+      await tester.pump();
+      api.fallas['ticketPdf'] = error(401, 'NO_AUTENTICADO');
+      await tester.tap(boton('Ver el PDF del ticket 1342'));
+      api.puerta.complete();
+      await tester.pumpAndSettle();
+      expect(enEntrar, findsOneWidget);
+      expect(visor.hechos, isEmpty);
+    });
+
     testWidgets('si se fue a otra pestaña, el PDF no se le abre encima', (
       tester,
     ) async {

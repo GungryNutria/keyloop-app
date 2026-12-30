@@ -99,7 +99,11 @@ class _Datos extends StatelessWidget {
         filas: [
           FilaDato(etiqueta: 'Nombre', valor: perfil.nombre),
           if (perfil.correo case final correo?)
-            FilaDato(etiqueta: 'Correo', valor: correo),
+            FilaDato(
+              etiqueta: 'Correo',
+              // Si no cabe, baja la parte del @ completa.
+              valor: correo.replaceFirst('@', '\u200B@'),
+            ),
           FilaDato(etiqueta: 'Celular', contenido: _Celular(perfil.celular)),
           FilaDato(
             etiqueta: 'Unidad',

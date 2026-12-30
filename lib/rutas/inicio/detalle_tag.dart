@@ -51,6 +51,8 @@ class _DetalleTagPantallaState extends State<DetalleTagPantalla>
             Bloque<TagDetalle>(
               cargador: _tag,
               textoError: 'No pudimos cargar este TAG. Reintenta.',
+              // Es el único Reintentar a la vista: trae también lo que debe.
+              alReintentar: recargar,
               constructor: (_, detalle) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: Tk.md,

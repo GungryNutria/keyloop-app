@@ -45,7 +45,6 @@ class _TarjetaTicketState extends State<TarjetaTicket> {
   Future<void> _descargar(_Accion accion) async {
     final ticket = widget.ticket;
     final sesion = widget.sesion;
-    final token = sesion.token;
     final titular = sesion.yo?.titularActivoId;
     setState(() {
       _enCurso = accion;
@@ -60,7 +59,6 @@ class _TarjetaTicketState extends State<TarjetaTicket> {
       if (mounted &&
           sigueAbierta &&
           TickerMode.valuesOf(context).enabled &&
-          sesion.token == token &&
           sesion.yo?.titularActivoId == titular) {
         final nombre = 'ticket-${ticket.folio}.pdf';
         sinVisor =

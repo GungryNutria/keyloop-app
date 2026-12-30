@@ -36,6 +36,14 @@ class _TarjetaAvisosState extends State<TarjetaAvisos> {
       nuevos = await widget.api.cambiarAvisos(acepta: acepta);
     } on ErrorApi catch (e) {
       if (!e.noAutorizado && e.compuerta == null) error = mensajeDeError(e);
+      if (e.resultadoIncierto) {
+        // Pudo guardarse aunque la respuesta no llegara: manda lo que diga la API.
+        await widget.avisos.recargar();
+        if (widget.avisos.datos case final hoy? when hoy.acepta == acepta) {
+          nuevos = hoy;
+          error = null;
+        }
+      }
     }
     if (!mounted) return;
     setState(() {

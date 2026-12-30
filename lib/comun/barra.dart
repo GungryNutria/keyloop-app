@@ -13,11 +13,13 @@ import '../tema/tokens.dart';
 const _escalaMaxima = 1.3;
 
 /// Barra de una pantalla que se abre encima: flecha del sistema y título, centrado en
-/// iPhone y junto a la flecha en Android.
+/// iPhone y junto a la flecha en Android. Sin [puedeVolver] la flecha se desactiva: la
+/// pantalla pone además un `PopScope`, que el botón no respeta.
 AppBar barraAtras(
   BuildContext context,
   String titulo, {
   VoidCallback? alVolver,
+  bool puedeVolver = true,
 }) {
   final esIphone = Theme.of(context).platform == TargetPlatform.iOS;
   final escala = min(
@@ -29,9 +31,10 @@ AppBar barraAtras(
     leading: IconButton(
       tooltip: 'Atrás',
       icon: Icon(esIphone ? Symbols.arrow_back_ios_new : Symbols.arrow_back),
-      onPressed:
-          alVolver ??
-          () => context.canPop() ? context.pop() : context.go('/tags'),
+      onPressed: puedeVolver
+          ? alVolver ??
+                () => context.canPop() ? context.pop() : context.go('/tags')
+          : null,
     ),
     title: MediaQuery.withClampedTextScaling(
       maxScaleFactor: _escalaMaxima,

@@ -496,6 +496,23 @@ void main() {
       expect(find.text(r'oct, nov y dic 2026 · $500.00 c/u'), findsOneWidget);
     });
 
+    testWidgets('abierto sin conexión, un Reintentar trae toda la pantalla', (
+      tester,
+    ) async {
+      final api = ClienteFalso();
+      await abrirApp(tester, api: api);
+      await entrarComoMaria(tester);
+      api.sinConexion = true;
+      await tocarEn(tester, find.text('1000 0001'));
+      expect(find.text('Reintentar'), findsOneWidget);
+      api.sinConexion = false;
+      await tocar(tester, 'Reintentar');
+      expect(find.text('Reintentar'), findsNothing);
+      expect(find.text('No pudimos cargarlo.'), findsNothing);
+      expect(find.text(r'$500.00'), findsOneWidget);
+      expect(find.textContaining('a más tardar'), findsOneWidget);
+    });
+
     testWidgets('un TAG ajeno se ve como uno inexistente (AC-UX-R17)', (
       tester,
     ) async {

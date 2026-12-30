@@ -7,8 +7,9 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 - `lib/api/` — modelos escritos a mano, `ClienteHttp` y `ClienteFalso` (los dos implementan `ApiResidente`)
 - `lib/sesion/` — token, estado de la sesión y compuertas de la API
 - `lib/comun/` — piezas compartidas, formatos y textos
+- `ios/Runner/TicketsPdf.swift` y `MainActivity.kt` — abrir y compartir PDF, el canal `keyloop/pdf` de `lib/comun/visor_pdf.dart`
 - `lib/tema/` — tokens y tema Material 3
-- `lib/rutas/` — router y pantallas; `inicio/` tiene lo que debes, los TAGs y su detalle; `legales/` tiene los documentos, sus casillas y Volver a aceptar
+- `lib/rutas/` — router y pantallas; `inicio/` tiene lo que debes, los TAGs y su detalle; `tickets/` tiene la lista y su PDF; `legales/` tiene los documentos, sus casillas y Volver a aceptar
 - `test/` — unitarias y de widgets; `ayudas.dart` abre la app con el cliente falso
 
 ## Commands
@@ -40,10 +41,10 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 - El aviso y los términos cambian sin publicar la app → Do instead: pídelos con `documentos()` y acepta esa misma versión; no los copies aquí. Una casilla marcada vale solo para la versión mostrada al marcarla (`AceptaDocumentos`).
 - Un 409 `ACEPTAR_*` abre `/aceptar` encima de la pantalla actual y se cierra solo al aceptar → Do instead: no navegues ahí desde una pantalla; lo hace `router.dart` según `sesion.compuerta`.
 - La app entra sin código de verificación (`CODIGO_MODO=ninguno` en la API) → Do instead: ante un `siguiente` que no conoce muestra el error con reintento (`Siguiente.desconocido`); no agregues pantallas de código.
-- Una respuesta tardía puede abrir la sesión de otra persona; `mounted` sigue en `true` durante la animación de salida → Do instead: tras un `await` que abre o cambia la sesión, comprueba que la ruta siga activa (`sigueAbierta`).
+- Una respuesta tardía puede abrir la sesión de otra persona; `mounted` sigue en `true` durante la animación de salida → Do instead: tras un `await` que abre o cambia la sesión, comprueba que la ruta siga activa (`sigueAbierta`). Si cambia el titular o borra la cuenta, no dejes salir mientras contesta: `PopScope` y además `puedeVolver`, porque la flecha se lo salta.
 - Si se pierde la respuesta de una petición que cambia estado en la API (sin conexión, 5xx o respuesta inválida), el cambio pudo hacerse → Do instead: no sigas con el estado local, vuelve a confirmarlo con la API (`ErrorApi.resultadoIncierto`, `Sesion.elegirTitular`).
 - MOROSO se muestra "Al corriente" y SUSPENDER, "Moroso" → Do instead: usa `lib/comun/textos.dart`, que copia las palabras del portal.
-- Al cambiar de titular se verían los datos del otro mientras carga → Do instead: envuelve cada pestaña con `pestana()` en `router.dart`; la vacía sola.
+- Al cambiar de titular se verían los datos del otro mientras carga → Do instead: envuelve cada pestaña con `pestana()` en `router.dart`; la vacía sola. Los PDF se abren solo con `VisorPdf`, que los guarda en privado y los borra al salir o cambiar de titular.
 - La app no arranca contra producción (`config.dart`) → Do instead: usa desarrollo, una API local o `--dart-define=USAR_FALSO=true`.
 - Xcode puede escribir tu equipo de firma en `project.pbxproj` → Do instead: descarta ese cambio antes del commit.
 
