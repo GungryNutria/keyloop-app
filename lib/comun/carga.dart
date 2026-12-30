@@ -41,6 +41,15 @@ class Cargador<T extends Object> extends ChangeNotifier {
     return fallo;
   }
 
+  /// Lo que contestó la API al guardar. Descarta una carga en curso, que traería lo de antes.
+  void poner(T nuevos) {
+    if (_cerrado) return;
+    _turno++;
+    datos = nuevos;
+    error = null;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _cerrado = true;

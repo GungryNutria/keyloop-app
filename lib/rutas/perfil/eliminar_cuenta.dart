@@ -4,6 +4,7 @@ import '../../api/cliente.dart';
 import '../../api/modelos.dart';
 import '../../comun/campo_contrasena.dart';
 import '../../comun/errores.dart';
+import '../../comun/piezas.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
@@ -75,9 +76,15 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Se borrará tu acceso a la app: tu celular y tu contraseña. '
-              'Tus TAGs y tus datos siguen en la caja y no se borran.',
+              'Se borra tu acceso a la app y al portal: tu celular deja de '
+              'entrar y tu contraseña se elimina.',
               style: Estilos.cuerpo,
+            ),
+            const SizedBox(height: Tk.md),
+            const AyudaDeCaja(
+              'Tus TAGs y tus datos siguen en la caja y no se borran.',
+              texto: 'Para volver a entrar, tendrás que activar tu cuenta otra vez.',
+              enTarjeta: true,
             ),
             const SizedBox(height: Tk.md),
             Text(
@@ -102,13 +109,11 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
                 : () => Navigator.of(context).pop(false),
             child: const Text('Cancelar'),
           ),
-          OutlinedButton(
+          FilledButton(
             onPressed: _ctrl.text.isEmpty || _borrando ? null : _eliminar,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Tk.error,
-              side: const BorderSide(color: Tk.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Tk.error,
               minimumSize: const Size(48, 48),
-              textStyle: Estilos.boton,
             ),
             child: Text(_borrando ? 'Eliminando…' : 'Eliminar cuenta'),
           ),

@@ -52,7 +52,7 @@ void main() {
     await abrirApp(tester, api: api, almacen: almacen);
     await entrarComoMaria(tester);
     await tocar(tester, 'Perfil');
-    await tocarConScroll(tester, 'Cerrar sesión');
+    await tocarConScroll(tester, 'Salir');
     expect(enEntrar, findsOneWidget);
     expect(almacen.token, isNull);
   });

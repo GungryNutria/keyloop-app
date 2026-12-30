@@ -12,6 +12,13 @@ import 'ayudas.dart';
 class _Lenta extends ClienteFalso {
   final puerta = Completer<void>();
   bool retenerTitular = false;
+  bool retenerAvisos = false;
+
+  @override
+  Future<AvisosWhatsapp> cambiarAvisos({required bool acepta}) async {
+    if (retenerAvisos) await puerta.future;
+    return super.cambiarAvisos(acepta: acepta);
+  }
 
   @override
   Future<void> cambiarContrasena({
@@ -35,6 +42,12 @@ class _Lenta extends ClienteFalso {
   }
 }
 
+class _SinCelular extends ClienteFalso {
+  bool acepta = false;
+  @override
+  Future<AvisosWhatsapp> avisos() async => AvisosWhatsapp(acepta: acepta);
+}
+
 void main() {
   usarFuentesReales();
 
@@ -53,16 +66,24 @@ void main() {
       expect(find.text('Completar'), findsOneWidget);
 
       for (final accion in [
+        'Tus datos',
+        'Avisos',
+        'Tu cuenta',
         'Cambiar contraseña',
-        'Aviso de privacidad',
-        'Cerrar sesión',
+        'Salir',
         'Eliminar mi cuenta',
+        'Legal',
+        'Aviso de privacidad',
+        'Términos y condiciones',
       ]) {
         await tester.scrollUntilVisible(find.text(accion), 100);
         expect(find.text(accion), findsOneWidget, reason: accion);
       }
-      await tester.scrollUntilVisible(find.text('InnovAccess 0.1.0 (1)'), 100);
-      expect(find.text('InnovAccess 0.1.0 (1)'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('InnovAccess · Versión 0.1.0 (1)'),
+        100,
+      );
+      expect(find.text('InnovAccess · Versión 0.1.0 (1)'), findsOneWidget);
     },
   );
 
@@ -134,8 +155,8 @@ void main() {
 
       expect(
         find.text(
-          'Se borrará tu acceso a la app: tu celular y tu contraseña. '
-          'Tus TAGs y tus datos siguen en la caja y no se borran.',
+          'Se borra tu acceso a la app y al portal: tu celular deja de entrar '
+          'y tu contraseña se elimina.',
         ),
         findsOneWidget,
       );
@@ -182,7 +203,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     api.puerta.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Cerrar sesión'), findsOneWidget);
+    expect(find.text('Tus datos'), findsOneWidget);
     expect(find.text('Demo Sur'), findsNWidgets(2)); // y en la barra
   });
 
@@ -313,6 +334,146 @@ void main() {
       await tester.pump(const Duration(seconds: 61));
       expect(habilitado(tester, guardar), isTrue);
     });
+  });
+
+  group('AC-6: avisos', () {
+    const pregunta = 'Recibir avisos de pago por WhatsApp';
+    const apagado =
+        'Hoy no te escribimos. Actívalo para recibir un aviso antes de que venza tu pago.';
+
+    bool prendido(WidgetTester tester) =>
+        tester.widget<Switch>(find.byType(Switch)).value;
+    bool activo(WidgetTester tester) =>
+        tester.widget<Switch>(find.byType(Switch)).onChanged != null;
+
+    Future<void> abrir(WidgetTester tester, ClienteFalso api) async {
+      await abrirApp(tester, api: api, alto: 1400);
+      await entrarComoMaria(tester);
+      await tocar(tester, 'Perfil');
+    }
+
+    testWidgets('se guardan al tocar, y se pueden quitar', (tester) async {
+      final api = _Lenta()..retenerAvisos = true;
+      await abrir(tester, api);
+      expect(prendido(tester), isFalse);
+      expect(find.text(apagado), findsOneWidget);
+
+      await tester.tap(find.text(pregunta));
+      await tester.pump();
+      // Cambia de inmediato y espera a la API sin dejar tocarlo otra vez.
+      expect(prendido(tester), isTrue);
+      expect(activo(tester), isFalse);
+      api.puerta.complete();
+      await tester.pumpAndSettle();
+      expect(prendido(tester), isTrue);
+      expect(activo(tester), isTrue);
+      expect((await api.avisos()).acepta, isTrue);
+      expect(
+        find.text('Listo. Te enviaremos avisos por WhatsApp.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Te escribimos al 00\u00A0••••\u00A00001 antes de que venza tu pago.'),
+        findsOneWidget,
+      );
+
+      await tocar(tester, pregunta);
+      expect((await api.avisos()).acepta, isFalse);
+      expect(
+        find.text('Listo. Ya no te enviaremos avisos por WhatsApp.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Listo. Te enviaremos avisos por WhatsApp.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('si no se guardó, el interruptor regresa y dice por qué', (
+      tester,
+    ) async {
+      final api = ClienteFalso();
+      await abrir(tester, api);
+      api.sinConexion = true;
+      await tocar(tester, pregunta);
+      expect(prendido(tester), isFalse);
+      expect(activo(tester), isTrue);
+      expect(
+        find.text('Sin conexión. Reintenta cuando tengas señal.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Listo.'), findsNothing);
+      api.sinConexion = false;
+      await tocar(tester, pregunta);
+      expect(prendido(tester), isTrue);
+      expect(find.textContaining('Sin conexión.'), findsNothing);
+    });
+
+    testWidgets('sin celular no se pueden aceptar, pero sí quitar', (
+      tester,
+    ) async {
+      final api = _SinCelular();
+      await abrir(tester, api);
+      expect(activo(tester), isFalse);
+      expect(
+        find.text(
+          'Sin celular registrado. Para recibirlos, acércate a la caja.',
+        ),
+        findsOneWidget,
+      );
+      api.acepta = true;
+      await tester.fling(find.text('Tus datos'), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(activo(tester), isTrue);
+    });
+  });
+
+  testWidgets('AC-6: si nada carga, lo dice por separado y se puede salir', (
+    tester,
+  ) async {
+    final api = ClienteFalso();
+    final almacen = AlmacenMemoria();
+    await abrirApp(tester, api: api, almacen: almacen, alto: 1400);
+    await entrarComoMaria(tester);
+    api.fallas['perfil'] = error(500, 'ERROR');
+    api.fallas['avisos'] = error(500, 'ERROR');
+    await tocar(tester, 'Perfil');
+    expect(
+      find.text('No pudimos cargar tus datos. Reintenta.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('No pudimos cargar tus avisos. Reintenta.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Reintentar').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+
+    api.sinConexion = true;
+    await tocar(tester, 'Salir');
+    expect(enEntrar, findsOneWidget);
+    expect(almacen.token, isNull);
+  });
+
+  testWidgets('los términos también se leen desde el Perfil', (tester) async {
+    await abrirApp(tester, alto: 1400);
+    await entrarComoMaria(tester);
+    await tocar(tester, 'Perfil');
+    await tocar(tester, 'Términos y condiciones');
+    expect(find.text('Texto de prueba.'), findsOneWidget);
+  });
+
+  testWidgets('AC-UX-R16: Perfil en 360 y con texto al 200 % no desborda', (
+    tester,
+  ) async {
+    await abrirApp(tester, texto: 2);
+    await entrarComoAna(tester);
+    await tocar(tester, 'Perfil');
+    await tester.scrollUntilVisible(find.textContaining('· Versión'), 200);
+    await tocarEn(tester, find.text('Eliminar mi cuenta'));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('AC-UX-R16: Perfil en 430 y con texto al 200 % no desborda', (

@@ -729,7 +729,7 @@ void main() {
         await tocar(tester, 'Perfil');
         sinCortes();
         expect({
-          for (final dato in ['Nombre', 'Correo', 'Celular', 'Unidad'])
+          for (final dato in ['Nombre', 'Celular', 'Unidad'])
             tester.getTopLeft(find.text(dato)).dx,
         }, hasLength(1));
       });

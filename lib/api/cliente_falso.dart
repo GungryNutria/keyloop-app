@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'cliente.dart';
@@ -476,7 +477,7 @@ class ClienteFalso implements ApiResidente {
     _sesiones.clear();
   }
 
-  // Dinero: sin tickets ni pagos. Sus datos de prueba llegan con cada pantalla.
+  // Dinero: los pagos en línea llegan con su pantalla.
 
   @override
   Future<Adeudo> adeudo() async {
@@ -488,9 +489,10 @@ class ClienteFalso implements ApiResidente {
   @override
   Future<PaginaTickets> tickets({int pagina = 1, int tamano = 20}) async {
     await _paso('tickets');
+    final todos = _conDatos.tickets;
     return PaginaTickets(
-      items: const [],
-      cantidad: 0,
+      items: todos.skip((pagina - 1) * tamano).take(tamano).toList(),
+      cantidad: todos.length,
       pagina: pagina,
       tamano: tamano,
     );
@@ -502,7 +504,10 @@ class ClienteFalso implements ApiResidente {
     FormatoTicket formato = FormatoTicket.rollo,
   }) async {
     await _paso('ticketPdf');
-    throw _noEncontrado();
+    // Un ticket de otro titular se comporta igual que uno inventado.
+    final t = _conDatos.tickets.where((t) => t.id == id).firstOrNull;
+    if (t == null) throw _noEncontrado();
+    return pdfDePrueba('Ticket ${t.folio} (ejemplo)');
   }
 
   static ErrorApi _sinPagosEnLinea() => const ErrorApi(
@@ -550,6 +555,30 @@ class ClienteFalso implements ApiResidente {
   /// "0000000003" -> `••• ••• 0003`, como la API.
 }
 
+/// Un PDF mínimo de una hoja con ese texto (sin acentos ni paréntesis sin cerrar).
+Uint8List pdfDePrueba(String texto) {
+  final hoja = 'BT /F1 18 Tf 24 340 Td ($texto) Tj ET';
+  final objetos = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 227 400]/Contents 4 0 R'
+        '/Resources<</Font<</F1 5 0 R>>>>>>',
+    '<</Length ${hoja.length}>>stream\n$hoja\nendstream',
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+  ];
+  var pdf = '%PDF-1.4\n';
+  final lugares = <String>[];
+  for (final (i, o) in objetos.indexed) {
+    lugares.add('${'${pdf.length}'.padLeft(10, '0')} 00000 n \n');
+    pdf += '${i + 1} 0 obj$o endobj\n';
+  }
+  final tabla = pdf.length;
+  pdf +=
+      'xref\n0 6\n0000000000 65535 f \n${lugares.join()}'
+      'trailer<</Size 6/Root 1 0 R>>\nstartxref\n$tabla\n%%EOF';
+  return ascii.encode(pdf);
+}
+
 const _sinAdeudo = Adeudo(
   conceptos: [],
   subtotalCentavos: 0,
@@ -560,6 +589,32 @@ const _sinAdeudo = Adeudo(
 extension on List<VehiculoResidente> {
   int indexWhereId(String id) => indexWhere((v) => v.id == id);
 }
+
+/// 23: uno por SPEI con cargo, dos en efectivo, uno anulado y los demás iguales, para
+/// que haya segunda página.
+final _ticketsDeMaria = [
+  Ticket(
+    id: 'tk-1351',
+    folio: 1351,
+    anulado: false,
+    // Ya es 22 en UTC; en la privada sigue siendo 21.
+    fecha: DateTime.utc(2026, 12, 22, 3),
+    metodo: 'en_linea',
+    totalCentavos: 250000,
+    cargoServicioCentavos: 600,
+    medio: MedioPago.spei,
+  ),
+  for (var i = 0; i < 22; i++)
+    Ticket(
+      id: 'tk-${1342 - i}',
+      folio: 1342 - i,
+      anulado: i == 1,
+      fecha: DateTime.utc(2026, 11 - i, 15, 18),
+      metodo: i == 1 ? 'tarjeta' : 'efectivo',
+      totalCentavos: 50000,
+      cargoServicioCentavos: 0,
+    ),
+];
 
 class _Cuenta {
   _Cuenta({
@@ -574,6 +629,7 @@ class _Cuenta {
     this.contrasena,
     this.tenencia,
     this.adeudo = _sinAdeudo,
+    this.tickets = const [],
   });
 
   final String celular;
@@ -585,6 +641,7 @@ class _Cuenta {
   final List<VehiculoResidente> vehiculos;
   final Map<String, List<PagoResidente>> pagos;
   final Adeudo adeudo;
+  final List<Ticket> tickets;
   String? contrasena;
   bool aceptaAvisos = false;
   Tenencia? tenencia;
@@ -668,6 +725,7 @@ class _Cuenta {
         ivaCentavos: 0,
         totalCentavos: 200000,
       ),
+      tickets: _ticketsDeMaria,
       tags: const [
         TagResidente(
           id: 'tag-10000001',
@@ -725,6 +783,17 @@ class _Cuenta {
       ),
       contrasena: ClienteFalso.contrasenaMaria,
       tenencia: Tenencia.inquilino,
+      tickets: [
+        Ticket(
+          id: 'tk-sur-7001',
+          folio: 7001,
+          anulado: false,
+          fecha: DateTime.utc(2026, 12, 2, 18),
+          metodo: 'transferencia',
+          totalCentavos: 45000,
+          cargoServicioCentavos: 0,
+        ),
+      ],
       tags: const [
         TagResidente(
           id: 'tag-10000007',

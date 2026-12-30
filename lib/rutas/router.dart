@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/modelos.dart';
+import '../comun/visor_pdf.dart';
 import '../sesion/sesion.dart';
 import 'arranque.dart';
 import 'cascaron.dart';
@@ -19,6 +20,7 @@ import 'legales/documento.dart';
 import 'legales/legales.dart';
 import 'perfil/cambiar_contrasena.dart';
 import 'perfil/perfil.dart';
+import 'tickets/tickets.dart';
 import 'vehiculos/vehiculos.dart';
 
 /// Los pasos de la entrada van encima de `/celular`: volver siempre regresa a él.
@@ -35,12 +37,13 @@ bool _esDeLaCuenta(String ruta) =>
 
 /// La redirección sale de la sesión: sin ella todo lleva a Entrar; con ella manda
 /// primero lo que la API exige ([Sesion.compuerta]) y después el resto. Con sesión hay
-/// tres pestañas que conservan su estado (`StatefulShellRoute`); Detalle del TAG y
+/// cuatro pestañas que conservan su estado (`StatefulShellRoute`); Detalle del TAG y
 /// Completar se abren encima, sin la barra de pestañas.
 GoRouter crearRouter({
   required Sesion sesion,
   required Datos datos,
   required Entrada entrada,
+  required VisorPdf visor,
 }) {
   final api = datos.api;
   final legales = Legales(api);
@@ -79,7 +82,7 @@ GoRouter crearRouter({
     return _esDeLaCuenta(ruta) || ruta == _elegir ? null : '/tags';
   }
 
-  final desplazamientos = [for (var i = 0; i < 3; i++) ScrollController()];
+  final desplazamientos = [for (var i = 0; i < 4; i++) ScrollController()];
   Widget pestana(int i, Widget pantalla) => Pestana(
     sesion: sesion,
     desplazamiento: desplazamientos[i],
@@ -149,8 +152,19 @@ GoRouter crearRouter({
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: '/tickets',
+                builder: (_, _) => pestana(
+                  1,
+                  TicketsPantalla(sesion: sesion, datos: datos, visor: visor),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: '/vehiculos',
-                builder: (_, _) => pestana(1, VehiculosPantalla(datos: datos)),
+                builder: (_, _) => pestana(2, VehiculosPantalla(datos: datos)),
               ),
             ],
           ),
@@ -159,7 +173,7 @@ GoRouter crearRouter({
               GoRoute(
                 path: '/perfil',
                 builder: (_, _) =>
-                    pestana(2, PerfilPantalla(sesion: sesion, datos: datos)),
+                    pestana(3, PerfilPantalla(sesion: sesion, datos: datos)),
               ),
             ],
           ),

@@ -197,6 +197,18 @@ ThemeData temaKeyloop() {
         textStyle: Estilos.boton,
       ),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Tk.primary,
+        backgroundColor: Tk.surface,
+        disabledForegroundColor: Tk.inkMuted,
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: Tk.md, vertical: Tk.sm),
+        side: const BorderSide(color: Tk.inputBorder),
+        shape: forma,
+        textStyle: Estilos.boton,
+      ),
+    ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: Tk.primary,
