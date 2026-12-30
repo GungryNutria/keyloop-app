@@ -7,7 +7,7 @@ import '../sesion/sesion.dart';
 import '../tema/tema.dart';
 
 /// Las pestañas, que conservan su estado y su desplazamiento, bajo la barra de marca.
-/// El ícono va relleno solo en la activa. Tickets llega con la T-4.
+/// El ícono va relleno solo en la activa.
 class Cascaron extends StatelessWidget {
   const Cascaron({
     super.key,
@@ -56,6 +56,11 @@ class Cascaron extends StatelessWidget {
                 icon: Icon(Symbols.home),
                 selectedIcon: Icon(Symbols.home, fill: 1),
                 label: 'Inicio',
+              ),
+              NavigationDestination(
+                icon: Icon(Symbols.receipt_long),
+                selectedIcon: Icon(Symbols.receipt_long, fill: 1),
+                label: 'Tickets',
               ),
               NavigationDestination(
                 icon: Icon(Symbols.directions_car),

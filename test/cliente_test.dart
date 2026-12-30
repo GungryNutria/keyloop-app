@@ -501,6 +501,22 @@ void main() {
       expect(p.items.single.medio, MedioPago.spei);
     });
 
+    test('una página web en lugar del PDF es un error', () async {
+      final s = _Servidor.con(
+        (_) async => http.Response('<html>Acceso</html>', 200),
+      );
+      await expectLater(
+        s.cliente.ticketPdf('tk-1'),
+        throwsA(
+          isA<ErrorApi>().having(
+            (e) => e.codigo,
+            'codigo',
+            ErrorApi.respuestaInvalidaCodigo,
+          ),
+        ),
+      );
+    });
+
     test('el PDF llega como bytes, en el formato pedido', () async {
       final pdf = Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0xff]);
       final s = _Servidor.con((_) async => http.Response.bytes(pdf, 200));

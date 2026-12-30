@@ -1,4 +1,7 @@
+import 'dart:ui' show Tristate;
+
 import 'package:material_ui/material_ui.dart' show ButtonStyleButton, TextField;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +9,7 @@ import 'package:keyloop_app/api/cliente_falso.dart';
 import 'package:keyloop_app/api/modelos.dart';
 import 'package:keyloop_app/comun/campo.dart';
 import 'package:keyloop_app/comun/reloj.dart';
+import 'package:keyloop_app/comun/visor_pdf.dart';
 import 'package:keyloop_app/main.dart';
 import 'package:keyloop_app/rutas/legales/casillas.dart';
 import 'package:keyloop_app/sesion/sesion.dart';
@@ -59,11 +63,39 @@ void tamano(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
+/// Anota lo que se abre, se comparte y se borra. [archivos]: lo que queda en el teléfono.
+class VisorFalso implements VisorPdf {
+  final hechos = <String>[];
+  final archivos = <String, Uint8List>{};
+  bool hayApp = true;
+  bool falla = false;
+
+  void _guardar(String que, Uint8List pdf, String nombre) {
+    if (falla) throw PlatformException(code: 'PDF');
+    hechos.add('$que $nombre');
+    archivos[nombre] = pdf;
+  }
+
+  @override
+  Future<bool> ver(Uint8List pdf, String nombre) async {
+    _guardar('ver', pdf, nombre);
+    return hayApp;
+  }
+
+  @override
+  Future<void> compartir(Uint8List pdf, String nombre) async =>
+      _guardar('compartir', pdf, nombre);
+
+  @override
+  Future<void> borrar() async => archivos.clear();
+}
+
 /// Abre la app completa con el cliente falso y un almacén en memoria.
 Future<void> abrirApp(
   WidgetTester tester, {
   ClienteFalso? api,
   Almacen? almacen,
+  VisorPdf? visor,
   double ancho = 360,
   double alto = 640,
   double texto = 1,
@@ -78,6 +110,7 @@ Future<void> abrirApp(
       urlApi: 'https://keyloop-dev.mejsoftware.com',
       api: api ?? ClienteFalso(),
       almacen: almacen ?? AlmacenMemoria(),
+      visor: visor ?? VisorFalso(),
     ),
   );
   await tester.pumpAndSettle();
@@ -161,6 +194,42 @@ bool habilitado(WidgetTester tester, String boton) =>
         )
         .onPressed !=
     null;
+
+/// Todo lo que el lector anuncia como botón o enlace activo se puede tocar con él.
+/// Devuelve cuántos hay, para que la prueba no pase con una pantalla vacía.
+int botonesSeTocan(WidgetTester tester) {
+  final semantica = tester.ensureSemantics();
+  var cuantos = 0;
+  void revisar(SemanticsNode nodo) {
+    final d = nodo.getSemanticsData();
+    final f = d.flagsCollection;
+    if ((f.isButton || f.isLink) && f.isEnabled != Tristate.isFalse) {
+      cuantos++;
+      expect(
+        d.hasAction(SemanticsAction.tap),
+        isTrue,
+        reason: 'El lector no puede tocar "${d.label}${d.tooltip}".',
+      );
+    }
+    nodo.visitChildren((hijo) {
+      revisar(hijo);
+      return true;
+    });
+  }
+
+  revisar(
+    tester.binding.rootPipelineOwner.semanticsOwner?.rootSemanticsNode ??
+        tester
+            .binding
+            .renderViews
+            .first
+            .owner!
+            .semanticsOwner!
+            .rootSemanticsNode!,
+  );
+  semantica.dispose();
+  return cuantos;
+}
 
 bool marcada(WidgetTester tester, String etiqueta) =>
     tester.widget<Casilla>(laCasilla(etiqueta)).marcada;

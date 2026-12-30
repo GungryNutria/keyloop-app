@@ -10,9 +10,20 @@ import 'ayudas.dart';
 
 /// Retiene respuestas, o pierde la de elegir titular después de hacer el cambio.
 class _Lenta extends ClienteFalso {
+  bool seElimina = true;
   final puerta = Completer<void>();
   bool retenerTitular = false;
+  int pedidosDeTitular = 0;
+  bool retenerAvisos = false;
   ErrorApi? respuestaPerdida;
+
+  @override
+  Future<AvisosWhatsapp> cambiarAvisos({required bool acepta}) async {
+    if (retenerAvisos) await puerta.future;
+    final a = await super.cambiarAvisos(acepta: acepta);
+    if (respuestaPerdida case final e?) throw e;
+    return a;
+  }
 
   @override
   Future<void> cambiarContrasena({
@@ -25,6 +36,7 @@ class _Lenta extends ClienteFalso {
 
   @override
   Future<Yo> elegirTitular(String titularId) async {
+    pedidosDeTitular++;
     if (retenerTitular) await puerta.future;
     final yo = await super.elegirTitular(titularId);
     if (respuestaPerdida case final e?) throw e;
@@ -34,8 +46,15 @@ class _Lenta extends ClienteFalso {
   @override
   Future<void> eliminarCuenta(String contrasena) async {
     await puerta.future;
-    await super.eliminarCuenta(contrasena);
+    if (seElimina) await super.eliminarCuenta(contrasena);
+    if (respuestaPerdida case final e?) throw e;
   }
+}
+
+class _SinCelular extends ClienteFalso {
+  bool acepta = false;
+  @override
+  Future<AvisosWhatsapp> avisos() async => AvisosWhatsapp(acepta: acepta);
 }
 
 void main() {
@@ -56,16 +75,24 @@ void main() {
       expect(find.text('Completar'), findsOneWidget);
 
       for (final accion in [
+        'Tus datos',
+        'Avisos',
+        'Tu cuenta',
         'Cambiar contraseña',
-        'Aviso de privacidad',
-        'Cerrar sesión',
+        'Salir',
         'Eliminar mi cuenta',
+        'Legal',
+        'Aviso de privacidad',
+        'Términos y condiciones',
       ]) {
         await tester.scrollUntilVisible(find.text(accion), 100);
         expect(find.text(accion), findsOneWidget, reason: accion);
       }
-      await tester.scrollUntilVisible(find.text('InnovAccess 0.1.0 (1)'), 100);
-      expect(find.text('InnovAccess 0.1.0 (1)'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('InnovAccess · Versión 0.1.0 (1)'),
+        100,
+      );
+      expect(find.text('InnovAccess · Versión 0.1.0 (1)'), findsOneWidget);
     },
   );
 
@@ -137,8 +164,8 @@ void main() {
 
       expect(
         find.text(
-          'Se borrará tu acceso a la app: tu celular y tu contraseña. '
-          'Tus TAGs y tus datos siguen en la caja y no se borran.',
+          'Se borra tu acceso a la app y al portal: tu celular deja de entrar '
+          'y tu contraseña se elimina.',
         ),
         findsOneWidget,
       );
@@ -167,26 +194,59 @@ void main() {
     },
   );
 
-  testWidgets('si se regresa al elegir titular, sigue en el Perfil', (
-    tester,
-  ) async {
+  /// Intenta salir de "Elige qué ver" con la flecha y con el volver del sistema.
+  Future<void> intentarSalir(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Atrás'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'mientras se cambia de titular no se sale ni se elige otro: sin respuestas en desorden',
+    (tester) async {
+      final api = _Lenta()..dosTitulares = true;
+      await abrirApp(tester, api: api);
+      await entrarComoMaria(tester);
+      await tocarEn(tester, find.textContaining('Demo Norte'));
+      await tocar(tester, 'Perfil');
+      await tocarEn(tester, find.text('Cambiar'));
+      final antes = api.pedidosDeTitular;
+      api.retenerTitular = true;
+      await tester.tap(find.textContaining('Demo Sur'));
+      await tester.pumpAndSettle();
+      await intentarSalir(tester);
+      expect(find.text('Elige qué ver'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+
+      // Con otra respuesta más rápida, la de Demo Sur llegaría al final.
+      api.retenerTitular = false;
+      await tester.tap(find.textContaining('Demo Norte'));
+      await tester.pumpAndSettle();
+      expect(api.pedidosDeTitular, antes + 1);
+
+      api.puerta.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Demo Sur'), findsOneWidget);
+      expect(find.text('1000 0007'), findsOneWidget);
+      expect(find.text('1000 0001'), findsNothing);
+      expect((await api.yo()).titularActivoId, 'tit-maria-sur');
+    },
+  );
+
+  testWidgets('si la API rechaza el cambio, se puede volver', (tester) async {
     final api = _Lenta()..dosTitulares = true;
     await abrirApp(tester, api: api);
     await entrarComoMaria(tester);
-    await tester.tap(find.textContaining('Demo Norte'));
-    await tester.pumpAndSettle();
+    await tocarEn(tester, find.textContaining('Demo Norte'));
     await tocar(tester, 'Perfil');
-    await tocar(tester, 'Cambiar');
-    api.retenerTitular = true;
-    await tester.tap(find.textContaining('Demo Sur'));
-    await tester.pump();
+    await tocarEn(tester, find.text('Cambiar'));
+    api.fallas['elegirTitular'] = error(404, 'NO_ENCONTRADO');
+    await tocarEn(tester, find.textContaining('Demo Sur'));
+    expect(find.text('Mensaje de la API.'), findsOneWidget);
     await tester.tap(find.byTooltip('Atrás'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    api.puerta.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Cerrar sesión'), findsOneWidget);
-    expect(find.text('Demo Sur'), findsNWidgets(2)); // y en la barra
+    expect(find.text('Tus datos'), findsOneWidget);
   });
 
   group('la API cambia de titular pero la respuesta se pierde', () {
@@ -277,15 +337,13 @@ void main() {
       seVeDemoSur();
     });
 
-    testWidgets('aunque se haya regresado al Perfil antes', (tester) async {
+    testWidgets('aunque se intente regresar antes', (tester) async {
       final api = _Lenta();
       await abrirCambiar(tester, api, AlmacenMemoria());
       api.retenerTitular = true;
       await tester.tap(find.textContaining('Demo Sur'));
-      await tester.pump();
-      await tester.tap(find.byTooltip('Atrás'));
       await tester.pumpAndSettle();
-      expect(find.text('Cerrar sesión'), findsOneWidget);
+      await intentarSalir(tester);
       api.puerta.complete();
       await tester.pumpAndSettle();
       seQuedaEnElegir(tester);
@@ -316,6 +374,101 @@ void main() {
     expect(enEntrar, findsOneWidget);
     expect(almacen.token, isNull);
     expect(almacen.celular, isNull);
+  });
+
+  group('se pierde la respuesta al eliminar la cuenta', () {
+    Future<(_Lenta, AlmacenMemoria)> eliminar(
+      WidgetTester tester, {
+      required bool seElimina,
+      ErrorApi? alConfirmar,
+    }) async {
+      final api = _Lenta()
+        ..seElimina = seElimina
+        ..respuestaPerdida = error(0, ErrorApi.sinConexionCodigo)
+        ..puerta.complete();
+      final almacen = AlmacenMemoria();
+      await abrirApp(tester, api: api, almacen: almacen);
+      await entrarComoMaria(tester);
+      await tocar(tester, 'Perfil');
+      await tocarConScroll(tester, 'Eliminar mi cuenta');
+      await tester.enterText(
+        find.byType(TextField),
+        ClienteFalso.contrasenaMaria,
+      );
+      await tester.pump();
+      if (alConfirmar != null) api.fallas['yo'] = alConfirmar;
+      await tocar(tester, 'Eliminar cuenta');
+      return (api, almacen);
+    }
+
+    void sinRastro(AlmacenMemoria almacen) {
+      expect(enEntrar, findsOneWidget);
+      expect(find.textContaining('venció'), findsNothing);
+      expect(almacen.token, isNull);
+      expect(almacen.celular, isNull);
+    }
+
+    testWidgets('si se eliminó, sale y no queda nada', (tester) async {
+      final (_, almacen) = await eliminar(tester, seElimina: true);
+      sinRastro(almacen);
+    });
+
+    testWidgets('si la cuenta sigue, lo dice y conserva la sesión', (
+      tester,
+    ) async {
+      final (_, almacen) = await eliminar(tester, seElimina: false);
+      expect(
+        find.text('Sin conexión. Reintenta cuando tengas señal.'),
+        findsOneWidget,
+      );
+      expect(almacen.token, isNotNull);
+      expect(almacen.celular, isNotNull);
+    });
+
+    testWidgets('sin saberlo lo dice, y al reintentar no "vence" la sesión', (
+      tester,
+    ) async {
+      final (api, almacen) = await eliminar(
+        tester,
+        seElimina: true,
+        alConfirmar: error(0, ErrorApi.sinConexionCodigo),
+      );
+      expect(
+        find.text(
+          'No sabemos si tu cuenta se eliminó. Reintenta cuando tengas señal.',
+        ),
+        findsOneWidget,
+      );
+      expect(almacen.celular, isNull);
+      // Ya sin cuenta, la API contesta 401.
+      api
+        ..respuestaPerdida = null
+        ..fallas['eliminarCuenta'] = error(401, 'NO_AUTENTICADO');
+      await tocar(tester, 'Eliminar cuenta');
+      sinRastro(almacen);
+    });
+
+    testWidgets('el 401 de otra petición tampoco se anuncia como vencida', (
+      tester,
+    ) async {
+      final (api, almacen) = await eliminar(
+        tester,
+        seElimina: true,
+        alConfirmar: error(500, 'ERROR'),
+      );
+      api.alNoAutorizado!(error(401, 'NO_AUTENTICADO'));
+      await tester.pumpAndSettle();
+      sinRastro(almacen);
+    });
+  });
+
+  testWidgets('el lector puede tocar todos los botones del Perfil', (
+    tester,
+  ) async {
+    await abrirApp(tester, alto: 1600);
+    await entrarComoMaria(tester);
+    await tocar(tester, 'Perfil');
+    expect(botonesSeTocan(tester), greaterThan(6));
   });
 
   group('cambiar la contraseña', () {
@@ -403,7 +556,10 @@ void main() {
       api.sinConexion = true;
       await tocarEn(tester, find.text(guardar));
       expect(
-        find.text('Sin conexión. Reintenta cuando tengas señal.'),
+        find.text(
+          'Sin conexión. Reintenta cuando tengas señal. Puede que ya se haya '
+          'cambiado; prueba con la nueva.',
+        ),
         findsOneWidget,
       );
       api
@@ -419,6 +575,163 @@ void main() {
       await tester.pump(const Duration(seconds: 61));
       expect(habilitado(tester, guardar), isTrue);
     });
+  });
+
+  group('AC-6: avisos', () {
+    const pregunta = 'Recibir avisos de pago por WhatsApp';
+    const apagado =
+        'Hoy no te escribimos. Actívalo para recibir un aviso antes de que venza tu pago.';
+
+    bool prendido(WidgetTester tester) =>
+        tester.widget<Switch>(find.byType(Switch)).value;
+    bool activo(WidgetTester tester) =>
+        tester.widget<Switch>(find.byType(Switch)).onChanged != null;
+
+    Future<void> abrir(WidgetTester tester, ClienteFalso api) async {
+      await abrirApp(tester, api: api, alto: 1400);
+      await entrarComoMaria(tester);
+      await tocar(tester, 'Perfil');
+    }
+
+    testWidgets('se guardan al tocar, y se pueden quitar', (tester) async {
+      final api = _Lenta()..retenerAvisos = true;
+      await abrir(tester, api);
+      expect(prendido(tester), isFalse);
+      expect(find.text(apagado), findsOneWidget);
+
+      await tester.tap(find.text(pregunta));
+      await tester.pump();
+      // Cambia de inmediato y espera a la API sin dejar tocarlo otra vez.
+      expect(prendido(tester), isTrue);
+      expect(activo(tester), isFalse);
+      api.puerta.complete();
+      await tester.pumpAndSettle();
+      expect(prendido(tester), isTrue);
+      expect(activo(tester), isTrue);
+      expect((await api.avisos()).acepta, isTrue);
+      expect(
+        find.text('Listo. Te enviaremos avisos por WhatsApp.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Te escribimos al 00\u00A0••••\u00A00001 antes de que venza tu pago.',
+        ),
+        findsOneWidget,
+      );
+
+      await tocar(tester, pregunta);
+      expect((await api.avisos()).acepta, isFalse);
+      expect(
+        find.text('Listo. Ya no te enviaremos avisos por WhatsApp.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Listo. Te enviaremos avisos por WhatsApp.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('si no se guardó, el interruptor regresa y dice por qué', (
+      tester,
+    ) async {
+      final api = ClienteFalso();
+      await abrir(tester, api);
+      api.sinConexion = true;
+      await tocar(tester, pregunta);
+      expect(prendido(tester), isFalse);
+      expect(activo(tester), isTrue);
+      expect(
+        find.text('Sin conexión. Reintenta cuando tengas señal.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Listo.'), findsNothing);
+      api.sinConexion = false;
+      await tocar(tester, pregunta);
+      expect(prendido(tester), isTrue);
+      expect(find.textContaining('Sin conexión.'), findsNothing);
+    });
+
+    testWidgets('si se guardó pero la respuesta se perdió, manda la API', (
+      tester,
+    ) async {
+      final api = _Lenta()..respuestaPerdida = error(502, 'ERROR');
+      await abrir(tester, api);
+      await tocar(tester, pregunta);
+      expect(prendido(tester), isTrue);
+      expect(activo(tester), isTrue);
+      expect(find.text('Mensaje de la API.'), findsNothing);
+      expect(
+        find.text('Listo. Te enviaremos avisos por WhatsApp.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sin celular no se pueden aceptar, pero sí quitar', (
+      tester,
+    ) async {
+      final api = _SinCelular();
+      await abrir(tester, api);
+      expect(activo(tester), isFalse);
+      expect(
+        find.text(
+          'Sin celular registrado. Para recibirlos, acércate a la caja.',
+        ),
+        findsOneWidget,
+      );
+      api.acepta = true;
+      await tester.fling(find.text('Tus datos'), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(activo(tester), isTrue);
+    });
+  });
+
+  testWidgets('AC-6: si nada carga, lo dice por separado y se puede salir', (
+    tester,
+  ) async {
+    final api = ClienteFalso();
+    final almacen = AlmacenMemoria();
+    await abrirApp(tester, api: api, almacen: almacen, alto: 1400);
+    await entrarComoMaria(tester);
+    api.fallas['perfil'] = error(500, 'ERROR');
+    api.fallas['avisos'] = error(500, 'ERROR');
+    await tocar(tester, 'Perfil');
+    expect(
+      find.text('No pudimos cargar tus datos. Reintenta.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('No pudimos cargar tus avisos. Reintenta.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Reintentar').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+
+    api.sinConexion = true;
+    await tocar(tester, 'Salir');
+    expect(enEntrar, findsOneWidget);
+    expect(almacen.token, isNull);
+  });
+
+  testWidgets('los términos también se leen desde el Perfil', (tester) async {
+    await abrirApp(tester, alto: 1400);
+    await entrarComoMaria(tester);
+    await tocar(tester, 'Perfil');
+    await tocar(tester, 'Términos y condiciones');
+    expect(find.text('Texto de prueba.'), findsOneWidget);
+  });
+
+  testWidgets('AC-UX-R16: Perfil en 360 y con texto al 200 % no desborda', (
+    tester,
+  ) async {
+    await abrirApp(tester, texto: 2);
+    await entrarComoAna(tester);
+    await tocar(tester, 'Perfil');
+    await tester.scrollUntilVisible(find.textContaining('· Versión'), 200);
+    await tocarEn(tester, find.text('Eliminar mi cuenta'));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('AC-UX-R16: Perfil en 430 y con texto al 200 % no desborda', (

@@ -41,6 +41,15 @@ class Cargador<T extends Object> extends ChangeNotifier {
     return fallo;
   }
 
+  /// Lo que contestó la API al guardar. Descarta una carga en curso, que traería lo de antes.
+  void poner(T nuevos) {
+    if (_cerrado) return;
+    _turno++;
+    datos = nuevos;
+    error = null;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _cerrado = true;
@@ -134,6 +143,7 @@ class Bloque<T extends Object> extends StatelessWidget {
     required this.textoError,
     required this.constructor,
     this.esqueleto = const EsqueletoTarjeta(),
+    this.alReintentar,
   });
   final Cargador<T> cargador;
 
@@ -141,6 +151,9 @@ class Bloque<T extends Object> extends StatelessWidget {
   final String textoError;
   final Widget Function(BuildContext context, T datos) constructor;
   final Widget esqueleto;
+
+  /// Si otra parte de la pantalla también depende de esto; si no, pide solo [cargador].
+  final VoidCallback? alReintentar;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -151,7 +164,7 @@ class Bloque<T extends Object> extends StatelessWidget {
         return ErrorDeBloque(
           error: error,
           texto: textoError,
-          alReintentar: cargador.recargar,
+          alReintentar: alReintentar ?? cargador.recargar,
         );
       }
       return EsqueletoDemorado(child: esqueleto);

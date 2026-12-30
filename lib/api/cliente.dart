@@ -398,11 +398,18 @@ class ClienteHttp implements ApiResidente {
   Future<Uint8List> ticketPdf(
     String id, {
     FormatoTicket formato = FormatoTicket.rollo,
-  }) async => (await _enviar(
-    'GET',
-    '/tickets/${_id(id)}/pdf',
-    consulta: {'formato': formato.codigo},
-  )).bodyBytes;
+  }) async {
+    final r = await _enviar(
+      'GET',
+      '/tickets/${_id(id)}/pdf',
+      consulta: {'formato': formato.codigo},
+    );
+    // La página de acceso de un wifi público también contesta 200.
+    if (!ascii.decode(r.bodyBytes, allowInvalid: true).startsWith('%PDF')) {
+      throw _respuestaInvalida(r);
+    }
+    return r.bodyBytes;
+  }
 
   @override
   Future<APagar> aPagar({List<String>? anual}) => _objeto(

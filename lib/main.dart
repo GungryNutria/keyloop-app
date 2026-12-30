@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api/cliente.dart';
 import 'api/cliente_falso.dart';
+import 'comun/visor_pdf.dart';
 import 'config.dart';
 import 'rutas/datos.dart';
 import 'rutas/entrada/entrada.dart';
@@ -35,6 +36,7 @@ class KeyloopApp extends StatefulWidget {
     this.usarFalso = false,
     this.api,
     this.almacen,
+    this.visor,
   });
 
   final String urlApi;
@@ -42,9 +44,10 @@ class KeyloopApp extends StatefulWidget {
   /// `--dart-define=USAR_FALSO=true`: datos F1-R en memoria, sin tocar la red.
   final bool usarFalso;
 
-  /// Para pruebas: un cliente y un almacén ya armados.
+  /// Para pruebas: un cliente, un almacén y un visor ya armados.
   final ApiResidente? api;
   final Almacen? almacen;
+  final VisorPdf? visor;
 
   @override
   State<KeyloopApp> createState() => _KeyloopAppState();
@@ -56,8 +59,13 @@ class _KeyloopAppState extends State<KeyloopApp> {
     sesion: _sesion,
     datos: Datos(_api),
     entrada: Entrada(),
+    visor: _visor,
   );
   late final ApiResidente _api;
+  late final _visor = widget.visor ?? const VisorDelSistema();
+
+  /// De quién son los PDF temporales.
+  String? _titular;
 
   @override
   void initState() {
@@ -78,7 +86,17 @@ class _KeyloopAppState extends State<KeyloopApp> {
         ..alCompuerta = ((c) => _sesion.pedir(c));
     }
     _sesion = Sesion(api: _api, almacen: widget.almacen ?? AlmacenSeguro());
+    // Lo que haya quedado si la app se cerró de golpe.
+    _visor.borrar();
+    _sesion.addListener(_cuidarPdfs);
     _sesion.iniciar();
+  }
+
+  /// Al salir o cambiar de titular no quedan los tickets del anterior.
+  void _cuidarPdfs() {
+    final titular = _sesion.yo?.titularActivoId;
+    if (_titular != null && titular != _titular) _visor.borrar();
+    _titular = titular;
   }
 
   @override

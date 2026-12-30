@@ -129,11 +129,7 @@ class _AceptarPantallaState extends State<AceptarPantalla>
                 TextButton(
                   onPressed: _aceptando
                       ? null
-                      : () => eliminarCuenta(
-                          context,
-                          api: widget.datos.api,
-                          sesion: widget.sesion,
-                        ),
+                      : () => eliminarCuenta(context, sesion: widget.sesion),
                   style: TextButton.styleFrom(
                     foregroundColor: Tk.inkMuted,
                     textStyle: Estilos.cuerpo.copyWith(

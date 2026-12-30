@@ -51,6 +51,8 @@ class _DetalleTagPantallaState extends State<DetalleTagPantalla>
             Bloque<TagDetalle>(
               cargador: _tag,
               textoError: 'No pudimos cargar este TAG. Reintenta.',
+              // Es el único Reintentar a la vista: trae también lo que debe.
+              alReintentar: recargar,
               constructor: (_, detalle) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: Tk.md,
@@ -213,7 +215,6 @@ class _Debes extends StatelessWidget {
   }
 }
 
-/// "Ver todos" llega con la pestaña Tickets (T-4).
 class _UltimosPagos extends StatelessWidget {
   const _UltimosPagos(this.pagos);
   final List<PagoResidente> pagos;
@@ -221,6 +222,16 @@ class _UltimosPagos extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tarjeta(
     titulo: 'Últimos pagos',
+    accion: Semantics(
+      button: true,
+      label: 'Ver todos los tickets',
+      onTap: () => context.go('/tickets'),
+      excludeSemantics: true,
+      child: TextButton(
+        onPressed: () => context.go('/tickets'),
+        child: const Text('Ver todos'),
+      ),
+    ),
     child: pagos.isEmpty
         ? Padding(
             padding: const EdgeInsets.all(Tk.lg),

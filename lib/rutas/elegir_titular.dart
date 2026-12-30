@@ -65,29 +65,36 @@ class _ElegirTitularPantallaState extends State<ElegirTitularPantalla> {
   Widget build(BuildContext context) {
     final yo = widget.sesion.yo;
     final encima = context.canPop();
-    return PantallaEntrada(
-      barra: encima ? barraAtras(context, 'Elige qué ver') : null,
-      hijos: [
-        if (encima)
-          Text(
-            'Tu celular está registrado en varias fichas.',
-            style: Estilos.apoyo,
-          )
-        else
-          TituloPantalla(
-            'Elige qué ver',
-            apoyo: 'Tu celular está registrado en varias fichas.',
-            estiloApoyo: Estilos.apoyo,
-          ),
-        for (final t in yo?.titulares ?? const <TitularBreve>[])
-          _Ficha(
-            t,
-            actual: t.id == yo?.titularActivoId,
-            alTocar: _ocupado ? null : () => _elegir(t),
-          ),
-        if (_error != null) ErrorEnLinea(_error!),
-        BotonTexto('Salir', alTocar: _ocupado ? null : widget.sesion.salir),
-      ],
+    // Mientras la API contesta no se sale: eligiendo otra o viendo Inicio se mezclarían
+    // los datos de una ficha con el nombre de otra.
+    return PopScope(
+      canPop: !_ocupado,
+      child: PantallaEntrada(
+        barra: encima
+            ? barraAtras(context, 'Elige qué ver', puedeVolver: !_ocupado)
+            : null,
+        hijos: [
+          if (encima)
+            Text(
+              'Tu celular está registrado en varias fichas.',
+              style: Estilos.apoyo,
+            )
+          else
+            TituloPantalla(
+              'Elige qué ver',
+              apoyo: 'Tu celular está registrado en varias fichas.',
+              estiloApoyo: Estilos.apoyo,
+            ),
+          for (final t in yo?.titulares ?? const <TitularBreve>[])
+            _Ficha(
+              t,
+              actual: t.id == yo?.titularActivoId,
+              alTocar: _ocupado ? null : () => _elegir(t),
+            ),
+          if (_error != null) ErrorEnLinea(_error!),
+          BotonTexto('Salir', alTocar: _ocupado ? null : widget.sesion.salir),
+        ],
+      ),
     );
   }
 }

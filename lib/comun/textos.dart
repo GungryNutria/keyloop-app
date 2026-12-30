@@ -160,3 +160,28 @@ String privadaYUnidad(TitularBreve t) => [
   t.privada.nombre,
   if (t.unidad.isNotEmpty) 'Unidad ${t.unidad}',
 ].join(' · ');
+
+/// Con qué se pagó un ticket. `medio` solo viene en los cobrados en línea. Un método que
+/// la app no conoce se muestra como llegó.
+String textoDeMetodo(Ticket t) => t.medio == MedioPago.spei
+    ? 'En línea · SPEI'
+    : const {
+            'efectivo': 'Efectivo',
+            'tarjeta': 'Tarjeta',
+            'transferencia': 'Transferencia',
+            'en_linea': 'En línea',
+          }[t.metodo] ??
+          t.metodo;
+
+/// La línea de la tarjeta Avisos del Perfil.
+String textoDeAvisos({required bool acepta, required String? celular}) {
+  if (celular == null) {
+    return 'Sin celular registrado. Para recibirlos, acércate a la caja.';
+  }
+  // Con espacios duros: el celular no se parte al cambiar de renglón.
+  final oculto = celularOculto(celular).replaceAll(' ', '\u00A0');
+  return acepta
+      ? 'Te escribimos al $oculto antes de que venza tu pago.'
+      : 'Hoy no te escribimos. Actívalo para recibir un aviso antes de que venza '
+            'tu pago.';
+}

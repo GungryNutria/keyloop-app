@@ -622,7 +622,7 @@ void main() {
       await entrarComoMaria(tester);
       expect(almacen.celular, ClienteFalso.celularMaria);
       await tocar(tester, 'Perfil');
-      await tocarConScroll(tester, 'Cerrar sesión');
+      await tocarConScroll(tester, 'Salir');
       expect(enEntrar, findsOneWidget);
       expect(find.text('Tu sesión venció.'), findsNothing);
       expect(find.text('00 0000 0001'), findsOneWidget);

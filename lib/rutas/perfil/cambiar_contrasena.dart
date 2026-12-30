@@ -114,7 +114,11 @@ class _CambiarContrasenaPantallaState extends State<CambiarContrasenaPantalla> {
           return;
         }
         _errorNueva = e.mensajeDe('nueva');
-        if (_errorNueva == null) _error = mensajeDeError(e);
+        if (_errorNueva != null) return;
+        _error = e.resultadoIncierto
+            ? '${mensajeDeError(e)} Puede que ya se haya cambiado; prueba con '
+                  'la nueva.'
+            : mensajeDeError(e);
       });
       if (_errorActual != null) _focoActual.requestFocus();
       if (_errorNueva != null) _focoNueva.requestFocus();

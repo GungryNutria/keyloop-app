@@ -496,6 +496,23 @@ void main() {
       expect(find.text(r'oct, nov y dic 2026 · $500.00 c/u'), findsOneWidget);
     });
 
+    testWidgets('abierto sin conexión, un Reintentar trae toda la pantalla', (
+      tester,
+    ) async {
+      final api = ClienteFalso();
+      await abrirApp(tester, api: api);
+      await entrarComoMaria(tester);
+      api.sinConexion = true;
+      await tocarEn(tester, find.text('1000 0001'));
+      expect(find.text('Reintentar'), findsOneWidget);
+      api.sinConexion = false;
+      await tocar(tester, 'Reintentar');
+      expect(find.text('Reintentar'), findsNothing);
+      expect(find.text('No pudimos cargarlo.'), findsNothing);
+      expect(find.text(r'$500.00'), findsOneWidget);
+      expect(find.textContaining('a más tardar'), findsOneWidget);
+    });
+
     testWidgets('un TAG ajeno se ve como uno inexistente (AC-UX-R17)', (
       tester,
     ) async {
@@ -602,6 +619,15 @@ void main() {
         isSemantics(isButton: true, hasTapAction: true),
       );
       semantica.dispose();
+    });
+
+    testWidgets('el lector puede tocar todos los botones', (tester) async {
+      await abrirApp(tester, alto: 1600);
+      expect(botonesSeTocan(tester), greaterThan(0));
+      await entrarComoAna(tester);
+      expect(botonesSeTocan(tester), greaterThan(5));
+      await tocar(tester, '1000 0003');
+      expect(botonesSeTocan(tester), greaterThan(2));
     });
 
     testWidgets('cada estado tiene su ícono, además del color', (tester) async {
@@ -729,7 +755,7 @@ void main() {
         await tocar(tester, 'Perfil');
         sinCortes();
         expect({
-          for (final dato in ['Nombre', 'Correo', 'Celular', 'Unidad'])
+          for (final dato in ['Nombre', 'Celular', 'Unidad'])
             tester.getTopLeft(find.text(dato)).dx,
         }, hasLength(1));
       });

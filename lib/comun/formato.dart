@@ -24,9 +24,15 @@ const _dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 /// `vie 18 dic 2026`: hoy en la zona de las privadas (Monterrey, UTC-6 todo el año),
 /// aunque el teléfono esté en otra. Solo se muestra; ningún cobro sale de aquí.
 String hoyEnMonterrey() {
-  final f = ahora().toUtc().subtract(const Duration(hours: 6));
+  final f = _enMonterrey(ahora());
   return '${_dias[f.weekday - 1]} ${fechaCorta(f)}';
 }
+
+/// `5 dic 2026`: el día de un instante en la zona de las privadas.
+String fechaEnMonterrey(DateTime f) => fechaCorta(_enMonterrey(f));
+
+DateTime _enMonterrey(DateTime f) =>
+    f.toUtc().subtract(const Duration(hours: 6));
 
 /// De 150000 centavos a `$1,500.00`. Solo da formato: los importes salen de la API.
 String formatoMoneda(int centavos) {
@@ -64,6 +70,11 @@ String? normalizarCelular(String texto) {
 /// De "5512345678" a `55 1234 5678`. Devuelve el texto tal cual si no son 10 dígitos.
 String formatoCelular(String c) => RegExp(r'^\d{10}$').hasMatch(c)
     ? '${c.substring(0, 2)} ${c.substring(2, 6)} ${c.substring(6)}'
+    : c;
+
+/// De "5512345678" a `55 •••• 5678`.
+String celularOculto(String c) => RegExp(r'^\d{10}$').hasMatch(c)
+    ? '${c.substring(0, 2)} •••• ${c.substring(6)}'
     : c;
 
 /// De "2026-12-31" a `31 dic 2026`. Devuelve el texto tal cual si no tiene ese formato.
