@@ -15,11 +15,11 @@ void main() {
       await tocar(tester, 'Perfil');
 
       expect(find.text('Ana Prueba'), findsOneWidget);
-      expect(find.text(ClienteFalso.correoAna), findsOneWidget);
+      expect(find.text('00 0000 0002'), findsOneWidget);
       expect(find.text('Calle Uno · Torre B · 204'), findsOneWidget);
       expect(find.text('Demo Norte'), findsOneWidget);
-      expect(find.text('Falta dato'), findsNWidgets(2)); // celular y tenencia
-      expect(find.text('Completar'), findsNWidgets(2));
+      expect(find.text('Falta dato'), findsOneWidget); // tenencia
+      expect(find.text('Completar'), findsOneWidget);
 
       for (final accion in [
         'Cambiar contraseña',
@@ -49,7 +49,7 @@ void main() {
     (tester) async {
       final api = ClienteFalso()..dosTitulares = true;
       await abrirApp(tester, api: api);
-      await escribirCorreo(tester, ClienteFalso.correoMaria);
+      await escribirCelular(tester, ClienteFalso.celularMaria);
       await tocar(tester, 'Continuar');
       await tester.enterText(
         find.byType(TextField),
@@ -103,7 +103,7 @@ void main() {
 
       expect(
         find.text(
-          'Se borrará tu acceso a la app: tu correo y tu contraseña. '
+          'Se borrará tu acceso a la app: tu celular y tu contraseña. '
           'Tus TAGs y tus datos siguen en la caja y no se borran.',
         ),
         findsOneWidget,
@@ -142,7 +142,7 @@ void main() {
       await tocarConScroll(tester, 'Cambiar contraseña');
 
       expect(find.text('Recupera tu contraseña'), findsOneWidget);
-      expect(find.textContaining('m•••@example.com'), findsOneWidget);
+      expect(find.textContaining('••• ••• 0001'), findsOneWidget);
       await tester.enterText(
         find.byType(TextField),
         ClienteFalso.codigoCorrecto,

@@ -6,7 +6,7 @@ import 'ayudas.dart';
 
 Future<void> irAlCodigo(WidgetTester tester, ClienteFalso api) async {
   await abrirApp(tester, api: api);
-  await escribirCorreo(tester, ClienteFalso.correoAna);
+  await escribirCelular(tester, ClienteFalso.celularNuevo);
   await tocar(tester, 'Continuar');
 }
 
@@ -24,7 +24,7 @@ void main() {
     await irAlCodigo(tester, ClienteFalso());
     expect(find.text('Reenviar código en 1:00'), findsOneWidget);
     expect(
-      find.text('¿No te llegó? Revisa tu correo no deseado.'),
+      find.text('¿No te llegó? Revisa que este celular tenga WhatsApp.'),
       findsOneWidget,
     );
 
@@ -101,13 +101,13 @@ void main() {
     'AC-UX-R7: recuperar reutiliza código y contraseña con otros títulos',
     (tester) async {
       await abrirApp(tester);
-      await escribirCorreo(tester, ClienteFalso.correoMaria);
+      await escribirCelular(tester, ClienteFalso.celularMaria);
       await tocar(tester, 'Continuar');
       await tocar(tester, 'Olvidé mi contraseña');
 
       expect(find.text('Recupera tu contraseña'), findsOneWidget);
       expect(find.textContaining('Es tu primera vez'), findsNothing);
-      expect(find.textContaining('m•••@example.com'), findsOneWidget);
+      expect(find.textContaining('••• ••• 0001'), findsOneWidget);
       expect(find.text('Verificar'), findsOneWidget);
 
       await escribirCodigo(tester, ClienteFalso.codigoCorrecto);

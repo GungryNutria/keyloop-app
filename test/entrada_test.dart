@@ -8,81 +8,86 @@ import 'ayudas.dart';
 void main() {
   usarFuentesReales();
 
-  testWidgets('AC-UX-R1: Ana entra en 4 pantallas y sin código no hay camino', (
+  testWidgets(
+    'AC-UX-R1: la primera vez pide código, y sin él no hay camino a la contraseña',
+    (tester) async {
+      await abrirApp(tester);
+      expect(find.text('Tu acceso a la privada'), findsOneWidget); // 1. celular
+
+      // Sin el código verificado no se llega a crear contraseña.
+      GoRouter.of(tester.element(find.byType(Scaffold).first))
+          .go('/nueva-contrasena');
+      await tester.pumpAndSettle();
+      expect(find.text('Crea tu contraseña'), findsNothing);
+      expect(find.text('Tu acceso a la privada'), findsOneWidget);
+
+      await escribirCelular(tester, ClienteFalso.celularNuevo);
+      await tocar(tester, 'Continuar');
+      expect(find.text('Verifica tu celular'), findsOneWidget); // 2. código
+      expect(find.textContaining('••• ••• 0003'), findsOneWidget);
+
+      await tester.enterText(
+        find.byType(TextField),
+        ClienteFalso.codigoCorrecto,
+      );
+      await tester.pumpAndSettle(); // verifica solo al sexto dígito
+      expect(find.text('Crea tu contraseña'), findsOneWidget); // 3. contraseña
+
+      await tester.enterText(find.byType(TextField), 'Nueva1234');
+      await tester.pump();
+      await tocar(tester, 'Crear contraseña y entrar');
+      // Todavía no hay dónde aceptar el aviso y los términos: no se crea la cuenta sin ellos.
+      expect(
+        find.text('Acepta el aviso de privacidad para crear tu cuenta.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Hola,'), findsNothing);
+      await cerrarApp(tester);
+    },
+  );
+
+  testWidgets('AC-UX-R2: los tres celulares llevan a pantallas distintas', (
     tester,
   ) async {
     await abrirApp(tester);
-    expect(find.text('Tu acceso a la privada'), findsOneWidget); // 1. correo
 
-    // Sin el código verificado no se llega a crear contraseña.
-    GoRouter.of(tester.element(find.byType(Scaffold).first))
-        .go('/nueva-contrasena');
-    await tester.pumpAndSettle();
-    expect(find.text('Crea tu contraseña'), findsNothing);
-    expect(find.text('Tu acceso a la privada'), findsOneWidget);
-
-    await escribirCorreo(tester, ClienteFalso.correoAna);
-    await tocar(tester, 'Continuar');
-    expect(find.text('Verifica tu correo'), findsOneWidget); // 2. código
-    expect(find.textContaining('a•••@example.com'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), ClienteFalso.codigoCorrecto);
-    await tester.pumpAndSettle(); // verifica solo al sexto dígito
-    expect(find.text('Crea tu contraseña'), findsOneWidget); // 3. contraseña
-
-    await tester.enterText(find.byType(TextField), 'Nueva1234');
-    await tester.pump();
-    await tocar(tester, 'Crear contraseña y entrar');
-    expect(find.textContaining('Hola,'), findsOneWidget); // 4. Mis TAGs
-    await cerrarApp(tester);
-  });
-
-  testWidgets('AC-UX-R2: los tres correos llevan a pantallas distintas', (
-    tester,
-  ) async {
-    await abrirApp(tester);
-
-    await escribirCorreo(tester, ClienteFalso.correoMaria);
+    await escribirCelular(tester, ClienteFalso.celularMaria);
     await tocar(tester, 'Continuar');
     expect(find.text('Escribe tu contraseña'), findsOneWidget);
-    expect(find.text(ClienteFalso.correoMaria), findsOneWidget);
+    expect(find.text('00 0000 0001'), findsOneWidget);
 
     await tocar(tester, 'Cambiar');
-    await escribirCorreo(tester, ClienteFalso.correoAna);
+    await escribirCelular(tester, ClienteFalso.celularNuevo);
     await tocar(tester, 'Continuar');
-    expect(find.text('Verifica tu correo'), findsOneWidget);
+    expect(find.text('Verifica tu celular'), findsOneWidget);
     await cerrarApp(tester);
 
     await abrirApp(tester);
-    await escribirCorreo(tester, 'nadie@example.com');
+    await escribirCelular(tester, '5500000000');
     await tocar(tester, 'Continuar');
     expect(
-      find.text(
-        'Este correo no está registrado. Acércate a la caja para darlo de alta.',
-      ),
+      find.text('Tu celular no está registrado. Pídelo en la caja.'),
       findsOneWidget,
     );
-    expect(find.text('Usar otro correo'), findsOneWidget);
+    expect(find.text('Usar otro celular'), findsOneWidget);
   });
 
   testWidgets(
-    'AC-UX-R5: un correo inválido muestra el error antes de consultar',
+    'AC-UX-R5: un celular inválido muestra el error antes de consultar',
     (tester) async {
       final api = ClienteFalso();
       await abrirApp(tester, api: api);
       for (final malo in [
-        'maria@ejemplo',
-        'maria ejemplo@example.com',
-        'a@@example.com',
-        'a@b@example.com',
+        '55 1234 567',
+        '55 1234 56789',
+        '55 1234 567a',
+        'maria@example.com',
         '',
       ]) {
-        await escribirCorreo(tester, malo);
+        await escribirCelular(tester, malo);
         await tocar(tester, 'Continuar');
         expect(
-          find.text(
-            'Escribe un correo válido, por ejemplo nombre@dominio.com.',
-          ),
+          find.text('Escribe tu celular a 10 dígitos.'),
           findsOneWidget,
           reason: '"$malo"',
         );
@@ -90,8 +95,8 @@ void main() {
       expect(api.llamadas, isEmpty);
 
       // El error se quita al editar.
-      await escribirCorreo(tester, 'maria@ejemplo.com');
-      expect(find.textContaining('Escribe un correo válido'), findsNothing);
+      await escribirCelular(tester, '5512345678');
+      expect(find.textContaining('Escribe tu celular a'), findsNothing);
     },
   );
 
@@ -99,10 +104,10 @@ void main() {
     'AC-UX-R6: "no registrado" sale en la misma pantalla y se ve en 360 × 640',
     (tester) async {
       await abrirApp(tester);
-      await escribirCorreo(tester, 'nadie@example.com');
+      await escribirCelular(tester, '5500000000');
       await tocar(tester, 'Continuar');
 
-      final aviso = find.textContaining('Este correo no está registrado');
+      final aviso = find.textContaining('Tu celular no está registrado');
       expect(aviso, findsOneWidget);
       expect(
         find.text('Tu acceso a la privada'),
@@ -110,27 +115,27 @@ void main() {
       ); // misma pantalla
       expect(tester.getRect(aviso).bottom, lessThanOrEqualTo(640));
       expect(
-        tester.getRect(find.text('Usar otro correo')).bottom,
+        tester.getRect(find.text('Usar otro celular')).bottom,
         lessThanOrEqualTo(640),
       );
 
-      // Editar el correo quita el aviso y el botón vuelve a ser Continuar.
-      await escribirCorreo(tester, 'nadie2@example.com');
+      // Editar el celular quita el aviso y el botón vuelve a ser Continuar.
+      await escribirCelular(tester, '5500000001');
       expect(aviso, findsNothing);
       expect(find.text('Continuar'), findsOneWidget);
     },
   );
 
-  testWidgets('AC-UX-R6: "Usar otro correo" limpia el campo', (tester) async {
+  testWidgets('AC-UX-R6: "Usar otro celular" limpia el campo', (tester) async {
     await abrirApp(tester);
-    await escribirCorreo(tester, 'nadie@example.com');
+    await escribirCelular(tester, '5500000000');
     await tocar(tester, 'Continuar');
-    await tocar(tester, 'Usar otro correo');
-    expect(find.text('nadie@example.com'), findsNothing);
+    await tocar(tester, 'Usar otro celular');
+    expect(find.text('5500000000'), findsNothing);
     expect(find.text('Continuar'), findsOneWidget);
   });
 
-  testWidgets('AC-UX-R18: el aviso de privacidad está a un toque del correo', (
+  testWidgets('AC-UX-R18: el aviso de privacidad está a un toque del celular', (
     tester,
   ) async {
     await abrirApp(tester);
@@ -138,10 +143,10 @@ void main() {
     expect(find.text('Aviso de privacidad en preparación'), findsOneWidget);
   });
 
-  testWidgets('sin conexión el correo lo dice bajo el campo', (tester) async {
+  testWidgets('sin conexión lo dice bajo el campo', (tester) async {
     final api = ClienteFalso()..sinConexion = true;
     await abrirApp(tester, api: api);
-    await escribirCorreo(tester, ClienteFalso.correoMaria);
+    await escribirCelular(tester, ClienteFalso.celularMaria);
     await tocar(tester, 'Continuar');
     expect(
       find.text('No hay conexión. Revisa tu internet e intenta de nuevo.'),
@@ -149,7 +154,7 @@ void main() {
     );
   });
 
-  testWidgets('AC-UX-R15: objetivos táctiles de 48 dp o más en el correo', (
+  testWidgets('AC-UX-R15: objetivos táctiles de 48 dp o más en el celular', (
     tester,
   ) async {
     await abrirApp(tester);
@@ -162,5 +167,30 @@ void main() {
       );
       expect(r.height, greaterThanOrEqualTo(48), reason: texto);
     }
+  });
+
+  testWidgets('AC-1: el celular viaja a 10 dígitos aunque se pegue con lada', (
+    tester,
+  ) async {
+    final api = ClienteFalso();
+    await abrirApp(tester, api: api);
+    await escribirCelular(tester, '+52 (00) 0000-0001');
+    await tocar(tester, 'Continuar');
+    expect(find.text('Escribe tu contraseña'), findsOneWidget);
+  });
+
+  testWidgets('AC-1: sin códigos, la contraseña se restablece en la caja', (
+    tester,
+  ) async {
+    final api = ClienteFalso()..sinCodigos = true;
+    await abrirApp(tester, api: api);
+    await escribirCelular(tester, ClienteFalso.celularMaria);
+    await tocar(tester, 'Continuar');
+    await tocar(tester, 'Olvidé mi contraseña');
+    expect(
+      find.text('Para restablecer tu contraseña, acércate a la caja.'),
+      findsOneWidget,
+    );
+    expect(api.llamadas, isNot(contains('pedirCodigo')));
   });
 }

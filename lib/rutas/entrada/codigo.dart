@@ -82,7 +82,7 @@ class _CodigoPantallaState extends State<CodigoPantalla> {
     });
     try {
       final v = await widget.api.verificarCodigo(
-        widget.entrada.correo,
+        widget.entrada.celular,
         widget.entrada.proposito,
         _ctrl.text,
       );
@@ -144,7 +144,7 @@ class _CodigoPantallaState extends State<CodigoPantalla> {
     });
     try {
       final r = await widget.api.pedirCodigo(
-        widget.entrada.correo,
+        widget.entrada.celular,
         widget.entrada.proposito,
       );
       if (!mounted) return;
@@ -174,20 +174,20 @@ class _CodigoPantallaState extends State<CodigoPantalla> {
   Widget build(BuildContext context) {
     final e = widget.entrada;
     final vence = duracion(e.venceEnSegundos);
-    final destino = e.correoEnmascarado ?? 'tu correo';
+    final destino = e.celularEnmascarado ?? 'tu celular';
     final pideNuevo =
         _fallo == _FalloCodigo.vencido || _fallo == _FalloCodigo.agotado;
     return PantallaEntrada(
       atras: () => context.pop(),
       hijos: [
         TituloPantalla(
-          _recuperando ? 'Recupera tu contraseña' : 'Verifica tu correo',
+          _recuperando ? 'Recupera tu contraseña' : 'Verifica tu celular',
         ),
         const SizedBox(height: Tk.sm),
         Text(
           _recuperando
-              ? 'Te enviamos un código de 6 dígitos a $destino. Vence en $vence.'
-              : 'Es tu primera vez en la app. Para proteger tu cuenta, te enviamos un código de 6 dígitos a $destino. Vence en $vence.',
+              ? 'Te enviamos un código de 6 dígitos por WhatsApp al $destino. Vence en $vence.'
+              : 'Es tu primera vez en la app. Para proteger tu cuenta, te enviamos un código de 6 dígitos por WhatsApp al $destino. Vence en $vence.',
           style: Estilos.cuerpo,
         ),
         const SizedBox(height: Tk.lg),
@@ -242,7 +242,7 @@ class _CodigoPantallaState extends State<CodigoPantalla> {
               ),
             ),
           Text(
-            '¿No te llegó? Revisa tu correo no deseado.',
+            '¿No te llegó? Revisa que este celular tenga WhatsApp.',
             style: Estilos.apoyo,
           ),
         ],

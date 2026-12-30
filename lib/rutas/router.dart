@@ -10,7 +10,7 @@ import 'datos.dart';
 import 'elegir_titular.dart';
 import 'entrada/codigo.dart';
 import 'entrada/contrasena.dart';
-import 'entrada/correo.dart';
+import 'entrada/celular.dart';
 import 'entrada/entrada.dart';
 import 'entrada/nueva_contrasena.dart';
 import 'perfil/perfil.dart';
@@ -19,13 +19,13 @@ import 'tags/mis_tags.dart';
 import 'vehiculos/vehiculos.dart';
 
 const _rutasDeEntrada = {
-  '/correo',
+  '/celular',
   '/contrasena',
   '/codigo',
   '/nueva-contrasena',
 };
 
-/// La redirección sale del estado de la sesión: sin sesión todo lleva a Correo y con
+/// La redirección sale del estado de la sesión: sin sesión todo lleva a Celular y con
 /// sesión todo lo de entrada lleva a Mis TAGs. Con sesión hay tres pestañas que
 /// conservan su estado (`StatefulShellRoute`); Detalle del TAG y Completar se abren
 /// encima, sin la barra de pestañas.
@@ -47,14 +47,14 @@ GoRouter crearRouter({
       case EstadoSesion.errorArranque:
         return ruta == '/arranque' ? null : '/arranque';
       case EstadoSesion.sinSesion:
-        if (!_rutasDeEntrada.contains(ruta)) return '/correo';
-        final sinCorreo = entrada.correo.isEmpty;
+        if (!_rutasDeEntrada.contains(ruta)) return '/celular';
+        final sinCelular = entrada.celular.isEmpty;
         // Sin el código verificado no hay camino a crear contraseña (AC-UX-R1).
-        if ((ruta == '/contrasena' || ruta == '/codigo') && sinCorreo) {
-          return '/correo';
+        if ((ruta == '/contrasena' || ruta == '/codigo') && sinCelular) {
+          return '/celular';
         }
         if (ruta == '/nueva-contrasena' && entrada.verificacion == null) {
-          return '/correo';
+          return '/celular';
         }
         return null;
       case EstadoSesion.elegirTitular:
@@ -83,8 +83,8 @@ GoRouter crearRouter({
         builder: (_, _) => ArranquePantalla(sesion: sesion),
       ),
       GoRoute(
-        path: '/correo',
-        builder: (_, _) => CorreoPantalla(api: api, entrada: entrada),
+        path: '/celular',
+        builder: (_, _) => CelularPantalla(api: api, entrada: entrada),
       ),
       GoRoute(
         path: '/contrasena',
@@ -147,7 +147,9 @@ GoRouter crearRouter({
       GoRoute(
         path: '/completar/:campo',
         redirect: (_, estado) =>
-            CampoFaltante.desde(estado.pathParameters['campo']) == null
+            !(CampoFaltante.desde(estado.pathParameters['campo'])
+                    ?.loCompletaElResidente ??
+                false)
             ? '/tags'
             : null,
         builder: (_, estado) => CompletarPantalla(

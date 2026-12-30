@@ -13,7 +13,7 @@ import '../../tema/tokens.dart';
 import '../datos.dart';
 import 'tarjeta_tag.dart';
 
-/// Ruta de Completar para el primer dato que falta.
+/// Ruta de Completar para un dato que falta.
 String rutaCompletar(Faltante f) => switch (f.campo) {
   CampoFaltante.celular => '/completar/celular',
   CampoFaltante.tenencia => '/completar/tenencia',
@@ -112,13 +112,17 @@ class _Lista extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final faltantes = [
+      for (final f in inicio.faltantes)
+        if (f.campo.loCompletaElResidente) f,
+    ];
     if (inicio.tags.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(Tk.lg),
         children: [
-          if (inicio.faltantes.isNotEmpty) ...[
-            _AvisoFaltantes(faltantes: inicio.faltantes),
+          if (faltantes.isNotEmpty) ...[
+            _AvisoFaltantes(faltantes: faltantes),
             const SizedBox(height: Tk.xxl),
           ] else
             const SizedBox(height: Tk.xxl * 2),
@@ -136,8 +140,8 @@ class _Lista extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(Tk.lg, 0, Tk.lg, Tk.lg),
       children: [
-        if (inicio.faltantes.isNotEmpty) ...[
-          _AvisoFaltantes(faltantes: inicio.faltantes),
+        if (faltantes.isNotEmpty) ...[
+          _AvisoFaltantes(faltantes: faltantes),
           const SizedBox(height: Tk.md),
         ],
         for (final tag in tags) ...[

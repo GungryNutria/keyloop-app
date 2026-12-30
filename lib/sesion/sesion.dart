@@ -14,7 +14,14 @@ abstract class AlmacenToken {
 /// Keystore (Android) / Keychain (iOS) vía `flutter_secure_storage`.
 class AlmacenSeguro implements AlmacenToken {
   AlmacenSeguro([FlutterSecureStorage? almacen])
-    : _almacen = almacen ?? const FlutterSecureStorage();
+    : _almacen =
+          almacen ??
+          // El token no sale del teléfono: ni en respaldos ni en iCloud.
+          const FlutterSecureStorage(
+            iOptions: IOSOptions(
+              accessibility: KeychainAccessibility.first_unlock_this_device,
+            ),
+          );
   final FlutterSecureStorage _almacen;
   static const _clave = 'keyloop_token';
 
@@ -57,8 +64,24 @@ enum EstadoSesion {
   activa,
 }
 
-/// Único estado compartido de la app (plan.md). El token se guarda en el almacén
-/// seguro hasta cerrar sesión: no expira por inactividad (Q-R13, REQ-R23).
+/// Por qué no hay sesión, para que Entrar lo explique.
+enum FinDeSesion {
+  /// Nunca hubo una en este teléfono.
+  ninguno,
+
+  /// Tocó Cerrar sesión o eliminó su cuenta.
+  salida,
+
+  /// La API ya no acepta el token: "Tu sesión venció".
+  vencida,
+
+  /// 401 `SIN_TITULARES`: la caja dio de baja su celular; entrar otra vez no sirve.
+  sinTitulares,
+}
+
+/// Único estado compartido de la app. El token vive en el almacén seguro hasta
+/// salir o hasta que la API lo rechaza: la app no lleva la cuenta del vencimiento
+/// (7 días sin uso, 30 como máximo), lo decide el servidor.
 class Sesion extends ChangeNotifier {
   Sesion({required this.api, required this.almacen});
 
@@ -69,6 +92,10 @@ class Sesion extends ChangeNotifier {
   String? token;
   Yo? yo;
   ErrorApi? errorArranque;
+  FinDeSesion fin = FinDeSesion.ninguno;
+
+  /// Lo que la API exige antes de dar datos; null si nada o si no hay sesión.
+  Compuerta? get compuerta => yo?.compuerta;
 
   /// Al abrir: si hay token → `GET /residente/yo`; 401 borra el token.
   Future<void> iniciar() async {
@@ -76,9 +103,11 @@ class Sesion extends ChangeNotifier {
     errorArranque = null;
     notifyListeners();
     try {
-      token = await almacen.leer();
-    } catch (_) {
+      final guardado = await almacen.leer();
+      token = guardado == null || guardado.isEmpty ? null : guardado;
+    } catch (e) {
       // Un almacén ilegible (por ejemplo tras restaurar un respaldo) equivale a no tener sesión.
+      _avisarFallo('leer', e);
       token = null;
     }
     if (token == null) {
@@ -90,7 +119,7 @@ class Sesion extends ChangeNotifier {
       _aplicar(await api.yo());
     } on ErrorApi catch (e) {
       if (e.estado == 401) {
-        await _olvidar();
+        await _olvidar(_finPor(e));
       } else {
         errorArranque = e;
         estado = EstadoSesion.errorArranque;
@@ -99,42 +128,83 @@ class Sesion extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Después de `POST /residente/sesion` o `POST /residente/acceso/contrasena`.
+  /// Con la respuesta de iniciar sesión, crear la cuenta o fijar la contraseña. Si
+  /// el almacén seguro falla se entra igual: la sesión dura mientras la app siga abierta.
   Future<void> entrar(SesionResidente r) async {
     token = r.token;
-    await almacen.guardar(r.token);
-    yo = Yo(
-      correo: r.correo,
-      titulares: r.titulares,
-      titularActivoId: r.titularActivoId,
-    );
-    estado = r.requiereElegirTitular || r.titularActivoId == null
-        ? EstadoSesion.elegirTitular
-        : EstadoSesion.activa;
+    try {
+      await almacen.guardar(r.token);
+    } catch (e) {
+      _avisarFallo('guardar', e);
+    }
+    fin = FinDeSesion.ninguno;
+    _aplicar(r.yo);
     notifyListeners();
   }
 
-  Future<void> elegirTitular(String titularId) async {
-    _aplicar(await api.elegirTitular(titularId));
+  /// [aviso]: el que se mostró, tal como lo dio `GET /residente/documentos`.
+  Future<void> aceptarAviso(DocumentoLegal aviso) =>
+      _actualizar(() => api.aceptarAviso(aviso));
+
+  /// [terminos]: los que se mostraron, como en [aceptarAviso].
+  Future<void> aceptarTerminos(DocumentoLegal terminos) =>
+      _actualizar(() => api.aceptarTerminos(terminos));
+
+  Future<void> elegirTitular(String titularId) =>
+      _actualizar(() => api.elegirTitular(titularId));
+
+  /// Aplica la respuesta solo si la sesión que la pidió sigue abierta: pudo
+  /// cerrarse, o ser ya otra, mientras la API contestaba.
+  Future<void> _actualizar(Future<Yo> Function() pedir) async {
+    final antes = token;
+    final nuevo = await pedir();
+    if (token != antes) return;
+    _aplicar(nuevo);
     notifyListeners();
   }
 
-  /// Cerrar sesión: sin confirmación (es reversible). Un fallo de red no impide salir.
+  /// Cerrar sesión: sin confirmación (es reversible). Sale de inmediato, con o sin
+  /// red; el futuro termina cuando la API contesta o se agota la espera.
   Future<void> salir() async {
+    // Se lanza antes de olvidar, porque toma el token al llamarse, y se espera al
+    // final: para entonces la persona pudo volver a entrar y esa sesión no se toca.
+    final cierre = _cerrarEnApi();
+    await _olvidar(FinDeSesion.salida);
+    notifyListeners();
+    await cierre;
+  }
+
+  Future<void> _cerrarEnApi() async {
     try {
       await api.cerrarSesion();
     } on ErrorApi {
       // La sesión local se borra igual.
     }
-    await _olvidar();
+  }
+
+  /// La cuenta se eliminó: no queda sesión que cerrar en la API.
+  Future<void> cuentaEliminada() async {
+    await _olvidar(FinDeSesion.salida);
     notifyListeners();
   }
 
-  /// Un 401 de cualquier petición con Bearer: borra el token y regresa a Correo.
-  void expulsar() {
+  /// Un 401 de cualquier petición con Bearer: borra el token y regresa a la entrada.
+  void expulsar(ErrorApi error) {
     if (estado == EstadoSesion.sinSesion) return;
-    _olvidar().then((_) => notifyListeners());
+    _olvidar(_finPor(error)).then((_) => notifyListeners());
   }
+
+  /// Un 409 de las compuertas de la API: falta aceptar un documento o elegir titular.
+  void pedir(Compuerta c) {
+    final antes = yo;
+    if (antes == null || antes.compuerta == c) return;
+    _aplicar(antes.conPendiente(c));
+    notifyListeners();
+  }
+
+  static FinDeSesion _finPor(ErrorApi e) => e.codigo == 'SIN_TITULARES'
+      ? FinDeSesion.sinTitulares
+      : FinDeSesion.vencida;
 
   void _aplicar(Yo nuevo) {
     yo = nuevo;
@@ -143,14 +213,29 @@ class Sesion extends ChangeNotifier {
         : EstadoSesion.activa;
   }
 
-  Future<void> _olvidar() async {
+  Future<void> _olvidar(FinDeSesion motivo) async {
     token = null;
     yo = null;
+    fin = motivo;
     estado = EstadoSesion.sinSesion;
+    await _borrarGuardado();
+  }
+
+  Future<void> _borrarGuardado() async {
     try {
       await almacen.borrar();
-    } catch (_) {
-      // Sin almacén, el token ya no está en memoria.
+    } catch (e) {
+      _avisarFallo('borrar', e);
+      try {
+        // Si no se deja borrar, al menos que no quede el token.
+        await almacen.guardar('');
+      } catch (e) {
+        _avisarFallo('vaciar', e);
+      }
     }
   }
+
+  /// Solo el tipo del error: su mensaje podría traer lo que se intentaba guardar.
+  static void _avisarFallo(String accion, Object e) =>
+      debugPrint('Almacén seguro: no se pudo $accion (${e.runtimeType}).');
 }

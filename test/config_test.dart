@@ -23,6 +23,10 @@ void main() {
       'https://keyloop.mejsoftware.com/',
       'HTTPS://KEYLOOP.MEJSOFTWARE.COM',
       'http://keyloop.mejsoftware.com:443/api',
+      'https://keyloop.mejsoftware.com.',
+      'https://KEYLOOP.mejsoftware.com../',
+      'https://keyloop.mejsoftware.com%2E',
+      'https://keyloop%2Emejsoftware.com%2e:443/api',
     ]) {
       expect(
         () => Config.validarApiUrl(url),

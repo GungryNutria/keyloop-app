@@ -19,7 +19,6 @@ class EtiquetaAdmin extends StatelessWidget {
         Symbols.hourglass_empty,
         Tk.ink,
       ),
-      EstadoAdmin.sacado => ('SACADO', null, Tk.sacadoInk),
     };
     if (texto == null) return const SizedBox.shrink();
     return Container(

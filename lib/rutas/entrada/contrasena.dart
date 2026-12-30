@@ -5,13 +5,14 @@ import '../../api/cliente.dart';
 import '../../api/modelos.dart';
 import '../../comun/campo_contrasena.dart';
 import '../../comun/errores.dart';
+import '../../comun/formato.dart';
 import '../../comun/pantalla_entrada.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
 import 'entrada.dart';
 
-/// FX-R3: el correo ya tiene contraseña. "Olvidé mi contraseña" arranca FX-R4.
+/// FX-R3: el celular ya tiene contraseña. "Olvidé mi contraseña" arranca FX-R4.
 class ContrasenaPantalla extends StatefulWidget {
   const ContrasenaPantalla({
     super.key,
@@ -49,7 +50,7 @@ class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
     });
     try {
       final r = await widget.api.iniciarSesion(
-        widget.entrada.correo,
+        widget.entrada.celular,
         _ctrl.text,
       );
       widget.entrada.limpiar();
@@ -60,7 +61,7 @@ class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
         _entrando = false;
         _error = switch (e.codigo) {
           'CONTRASENA_INCORRECTA' => mensajeContrasenaIncorrecta,
-          // La cuenta se quedó sin titulares (REQ-R16): se explica como correo no registrado.
+          // La cuenta se quedó sin titulares (REQ-R16): se explica como celular no registrado.
           'SIN_TITULARES' => mensajeNoRegistrado,
           _ => mensajeDeError(e),
         };
@@ -70,13 +71,19 @@ class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
 
   Future<void> _olvide() async {
     if (_ocupado) return;
+    if (widget.entrada.recuperaEnCaja) {
+      setState(
+        () => _error = 'Para restablecer tu contraseña, acércate a la caja.',
+      );
+      return;
+    }
     setState(() {
       _pidiendoCodigo = true;
       _error = null;
     });
     try {
       final r = await widget.api.pedirCodigo(
-        widget.entrada.correo,
+        widget.entrada.celular,
         Proposito.recuperar,
       );
       if (!mounted) return;
@@ -97,7 +104,7 @@ class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
   @override
   Widget build(BuildContext context) {
     return PantallaEntrada(
-      atras: () => context.go('/correo'),
+      atras: () => context.go('/celular'),
       hijos: [
         const TituloPantalla('Escribe tu contraseña'),
         const SizedBox(height: Tk.lg),
@@ -114,13 +121,16 @@ class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Correo', style: Estilos.apoyo),
-                      Text(widget.entrada.correo, style: Estilos.cuerpo),
+                      Text('Celular', style: Estilos.apoyo),
+                      Text(
+                        formatoCelular(widget.entrada.celular),
+                        style: Estilos.cuerpo,
+                      ),
                     ],
                   ),
                 ),
                 TextButton(
-                  onPressed: () => context.go('/correo'),
+                  onPressed: () => context.go('/celular'),
                   child: const Text('Cambiar'),
                 ),
               ],

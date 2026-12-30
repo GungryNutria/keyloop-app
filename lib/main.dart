@@ -10,6 +10,10 @@ import 'sesion/sesion.dart';
 import 'tema/tema.dart';
 import 'tema/tokens.dart';
 
+/// Los textos del sistema (menú de copiar y pegar, lector de pantalla, calendarios)
+/// van en español aunque el teléfono esté en otro idioma, como el resto de la app.
+const _espanol = Locale('es', 'MX');
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final String urlApi;
@@ -64,7 +68,8 @@ class _KeyloopAppState extends State<KeyloopApp> {
             : ClienteHttp(
                 urlBase: widget.urlApi,
                 token: () => _sesion.token,
-                alNoAutorizado: () => _sesion.expulsar(),
+                alNoAutorizado: (e) => _sesion.expulsar(e),
+                alCompuerta: (c) => _sesion.pedir(c),
               ));
     _sesion = Sesion(api: _api, almacen: widget.almacen ?? AlmacenSeguro());
     _sesion.iniciar();
@@ -80,9 +85,12 @@ class _KeyloopAppState extends State<KeyloopApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Keyloop',
+      title: 'InnovAccess',
       debugShowCheckedModeBanner: false,
       theme: temaKeyloop(),
+      locale: _espanol,
+      supportedLocales: const [_espanol],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
     );
   }
