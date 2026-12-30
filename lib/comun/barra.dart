@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/modelos.dart';
+import '../tema/tema.dart';
 import '../tema/tokens.dart';
 
 /// Las barras crecen con el texto del sistema hasta 130 %.
@@ -41,9 +43,11 @@ AppBar barraAtras(
   );
 }
 
-/// Barra de marca: el logo en su placa blanca. Su color cubre la zona de la hora.
+/// Barra de marca: el logo en su placa blanca y, con [titular], qué se está viendo. Su
+/// color cubre la zona de la hora.
 class BarraMarca extends StatelessWidget implements PreferredSizeWidget {
-  const BarraMarca({super.key});
+  const BarraMarca({super.key, this.titular});
+  final TitularBreve? titular;
 
   @override
   Size get preferredSize => const Size.fromHeight(56);
@@ -56,18 +60,56 @@ class BarraMarca extends StatelessWidget implements PreferredSizeWidget {
     systemOverlayStyle: SystemUiOverlayStyle.light,
     centerTitle: false,
     titleSpacing: Tk.lg,
-    title: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: Tk.xs),
-      decoration: BoxDecoration(
-        color: Tk.surface,
-        borderRadius: BorderRadius.circular(Tk.radioControl),
-      ),
-      child: Image.asset(
-        'assets/logo.png',
-        width: 120,
-        height: 24,
-        semanticLabel: 'InnovAccess',
-      ),
+    title: Row(
+      spacing: Tk.md,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: Tk.xs),
+          decoration: BoxDecoration(
+            color: Tk.surface,
+            borderRadius: BorderRadius.circular(Tk.radioControl),
+          ),
+          child: Image.asset(
+            'assets/logo.png',
+            width: 120,
+            height: 24,
+            semanticLabel: 'InnovAccess',
+          ),
+        ),
+        if (titular case final t?) Expanded(child: _QueSeVe(t)),
+      ],
+    ),
+  );
+}
+
+/// La privada y la unidad, cada una en un renglón.
+class _QueSeVe extends StatelessWidget {
+  const _QueSeVe(this.titular);
+  final TitularBreve titular;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: _escalaMaxima,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          titular.privada.nombre,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Estilos.etiqueta.copyWith(
+            color: Tk.railTexto,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (titular.unidad.isNotEmpty)
+          Text(
+            'Unidad ${titular.unidad}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Estilos.apoyo.copyWith(color: Tk.railTenue, height: 1.3),
+          ),
+      ],
     ),
   );
 }

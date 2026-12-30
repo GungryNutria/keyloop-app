@@ -53,15 +53,23 @@ class Alerta extends StatelessWidget {
 
 /// Lo que se resuelve en la caja: qué pasa y a quién pedírselo. Es texto, no un botón.
 class AyudaDeCaja extends StatelessWidget {
-  const AyudaDeCaja(this.titulo, {super.key, this.texto});
+  const AyudaDeCaja(
+    this.titulo, {
+    super.key,
+    this.texto,
+    this.enTarjeta = false,
+  });
   final String titulo;
   final String? texto;
+
+  /// Dentro de una tarjeta blanca: el fondo la separa.
+  final bool enTarjeta;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(Tk.md),
     decoration: BoxDecoration(
-      color: Tk.surface,
+      color: enTarjeta ? Tk.paper : Tk.surface,
       borderRadius: BorderRadius.circular(Tk.radioControl),
     ),
     child: _ConIcono(
@@ -107,6 +115,95 @@ class _ConIcono extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// Una parte de la pantalla, con su [titulo] como encabezado y, a la derecha, [accion].
+class Tarjeta extends StatelessWidget {
+  const Tarjeta({
+    super.key,
+    required this.titulo,
+    this.accion,
+    required this.child,
+  });
+  final String titulo;
+  final Widget? accion;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Tk.lg,
+              vertical: Tk.sm,
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runAlignment: WrapAlignment.center,
+              spacing: Tk.sm,
+              runSpacing: Tk.xs,
+              children: [Subtitulo(titulo), ?accion],
+            ),
+          ),
+        ),
+        const Divider(height: 1, color: Tk.hairline),
+        child,
+      ],
+    ),
+  );
+}
+
+/// El título de una tarjeta o de una sección.
+class Subtitulo extends StatelessWidget {
+  const Subtitulo(this.texto, {super.key});
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      texto,
+      style: Estilos.cuerpo.copyWith(fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+/// Una sección sin nada: qué falta y a dónde ir por ello.
+class Vacio extends StatelessWidget {
+  const Vacio(this.titulo, {super.key, required this.icono, this.texto});
+  final String titulo;
+  final IconData icono;
+  final String? texto;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Tk.lg, vertical: Tk.xxl),
+      child: Column(
+        children: [
+          Icon(icono, size: 40, color: Tk.inputBorder, fill: 1),
+          const SizedBox(height: Tk.sm),
+          Text(
+            titulo,
+            textAlign: TextAlign.center,
+            style: Estilos.cuerpo.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (texto != null)
+            Text(
+              texto!,
+              textAlign: TextAlign.center,
+              style: Estilos.cuerpo.copyWith(color: Tk.inkMuted),
+            ),
+        ],
+      ),
+    ),
   );
 }
 

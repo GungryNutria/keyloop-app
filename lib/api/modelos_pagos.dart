@@ -104,6 +104,20 @@ class Adeudo {
   final int ivaCentavos;
   final int totalCentavos;
 
+  bool get debe => totalCentavos > 0;
+
+  /// La mensualidad que debe ese TAG, si debe.
+  ConceptoAdeudo? conceptoDe(TagResidente t) => conceptos
+      .where((c) => c.tipo == TipoConcepto.mensual && c.tagId == t.id)
+      .firstOrNull;
+
+  /// La cuota de la casa, si la debe.
+  ConceptoAdeudo? get casa =>
+      conceptos.where((c) => c.tipo == TipoConcepto.cuotaUnidad).firstOrNull;
+
+  bool estaEnRevision(TagResidente t) =>
+      enRevision.any((r) => r.numero == t.numero);
+
   factory Adeudo.fromJson(Map<String, dynamic> j) => Adeudo(
     conceptos: _lista(j['conceptos'], ConceptoAdeudo.fromJson),
     // La API solo lo manda si hay algo en revision.

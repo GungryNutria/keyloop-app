@@ -32,9 +32,6 @@ class Tk {
   static const okInk = Color(0xFF1B5E34);
   static const avisarBg = Color(0xFFFFF1CC);
   static const avisarInk = Color(0xFF6B4E00);
-  // Solo los usa la píldora "Vencido", que desaparece con el Inicio nuevo (T-3).
-  static const morosoBg = Color(0xFFFFE2CC);
-  static const morosoInk = Color(0xFF8A3B00);
   static const suspenderBg = Color(0xFF8C1D18);
   static const suspenderInk = Color(0xFFFFFFFF);
   static const sinPagoBg = Color(0xFFECECEC);

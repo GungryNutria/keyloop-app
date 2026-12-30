@@ -49,27 +49,6 @@ class EsqueletoTarjeta extends StatelessWidget {
   }
 }
 
-/// Lista de carga: [cuantas] tarjetas separadas 12.
-class EsqueletoLista extends StatelessWidget {
-  const EsqueletoLista({super.key, this.cuantas = 2});
-  final int cuantas;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Cargando',
-      child: Column(
-        children: [
-          for (var i = 0; i < cuantas; i++) ...[
-            if (i > 0) const SizedBox(height: Tk.md),
-            const EsqueletoTarjeta(),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// Muestra [child] solo si la carga tarda más de 300 ms: antes de eso, estorba.
 class EsqueletoDemorado extends StatefulWidget {
   const EsqueletoDemorado({super.key, required this.child});

@@ -18,6 +18,7 @@ class Campo extends StatelessWidget {
     this.teclado,
     this.ocultar = false,
     this.secreto = false,
+    this.corregir = true,
     this.autofocus = false,
     this.enabled = true,
     this.autofill,
@@ -41,6 +42,9 @@ class Campo extends StatelessWidget {
 
   /// Una contraseña, aunque esté a la vista: el teclado no la corrige ni la aprende.
   final bool secreto;
+
+  /// false en placas y folios: el corrector los cambiaría.
+  final bool corregir;
   final bool autofocus;
   final bool enabled;
   final Iterable<String>? autofill;
@@ -71,8 +75,8 @@ class Campo extends StatelessWidget {
             controller: controlador,
             focusNode: foco,
             obscureText: ocultar,
-            autocorrect: !secreto,
-            enableSuggestions: !secreto,
+            autocorrect: !secreto && corregir,
+            enableSuggestions: !secreto && corregir,
             autofocus: autofocus,
             enabled: enabled,
             keyboardType: teclado,

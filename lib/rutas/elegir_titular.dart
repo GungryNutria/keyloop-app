@@ -33,6 +33,14 @@ class _ElegirTitularPantallaState extends State<ElegirTitularPantalla> {
   String? _error;
   bool _ocupado = false;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.sesion.titularSinConfirmar case final e?) {
+      _error = mensajeDeError(e);
+    }
+  }
+
   Future<void> _elegir(TitularBreve t) async {
     if (_ocupado) return;
     setState(() {

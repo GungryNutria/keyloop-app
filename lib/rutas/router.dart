@@ -12,13 +12,13 @@ import 'entrada/contrasena.dart';
 import 'entrada/celular.dart';
 import 'entrada/entrada.dart';
 import 'entrada/crear_cuenta.dart';
+import 'inicio/detalle_tag.dart';
+import 'inicio/inicio.dart';
 import 'legales/aceptar.dart';
 import 'legales/documento.dart';
 import 'legales/legales.dart';
 import 'perfil/cambiar_contrasena.dart';
 import 'perfil/perfil.dart';
-import 'tags/detalle_tag.dart';
-import 'tags/mis_tags.dart';
 import 'vehiculos/vehiculos.dart';
 
 /// Los pasos de la entrada van encima de `/celular`: volver siempre regresa a él.
@@ -79,6 +79,13 @@ GoRouter crearRouter({
     return _esDeLaCuenta(ruta) || ruta == _elegir ? null : '/tags';
   }
 
+  final desplazamientos = [for (var i = 0; i < 3; i++) ScrollController()];
+  Widget pestana(int i, Widget pantalla) => Pestana(
+    sesion: sesion,
+    desplazamiento: desplazamientos[i],
+    child: pantalla,
+  );
+
   final router = GoRouter(
     initialLocation: '/arranque',
     refreshListenable: sesion,
@@ -124,14 +131,18 @@ GoRouter crearRouter({
         builder: (_, _) => ElegirTitularPantalla(sesion: sesion, datos: datos),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => Cascaron(shell: shell),
+        builder: (_, _, shell) => Cascaron(
+          shell: shell,
+          sesion: sesion,
+          desplazamientos: desplazamientos,
+        ),
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/tags',
                 builder: (_, _) =>
-                    MisTagsPantalla(sesion: sesion, datos: datos),
+                    pestana(0, InicioPantalla(sesion: sesion, datos: datos)),
               ),
             ],
           ),
@@ -139,7 +150,7 @@ GoRouter crearRouter({
             routes: [
               GoRoute(
                 path: '/vehiculos',
-                builder: (_, _) => VehiculosPantalla(datos: datos),
+                builder: (_, _) => pestana(1, VehiculosPantalla(datos: datos)),
               ),
             ],
           ),
@@ -147,7 +158,8 @@ GoRouter crearRouter({
             routes: [
               GoRoute(
                 path: '/perfil',
-                builder: (_, _) => PerfilPantalla(sesion: sesion, datos: datos),
+                builder: (_, _) =>
+                    pestana(2, PerfilPantalla(sesion: sesion, datos: datos)),
               ),
             ],
           ),
