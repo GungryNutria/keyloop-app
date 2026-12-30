@@ -59,6 +59,19 @@ mixin GeneraReferencia<T extends StatefulWidget> on State<T> {
     pedirCuenta();
   }
 
+  AvisoAlPagar? avisoDeLaCuenta(ErrorApi? e) => e == null
+      ? null
+      : avisoAlPagar(e, ahora(), titulo: 'No pudimos cargar lo que pagas.');
+
+  /// [e]: por qué no cargó la cuenta. Sin ella no se puede generar, así que se ofrece
+  /// pedirla otra vez aunque la alerta diga por qué falló la creación.
+  String? botonDeLaAlerta(AvisoAlPagar alerta, ErrorApi? e) =>
+      alerta.cambioLaCuenta
+      ? 'Ver lo que debes ahora'
+      : e != null && !(avisoDeLaCuenta(e)?.bloquea ?? false)
+      ? 'Reintentar'
+      : null;
+
   /// Para bloquear la salida de la pantalla mientras se crea.
   void alOcuparse({required bool ocupado}) {}
 

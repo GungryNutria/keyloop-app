@@ -29,13 +29,13 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     FlutterSecureStorage.setMockInitialValues({});
     final a = AlmacenSeguro();
-    expect(await a.leerDuda(), isFalse);
+    expect(await a.leerDuda(), isNull);
     await a.guardar('t');
-    await a.guardarDuda();
-    expect(await a.leerDuda(), isTrue);
+    await a.guardarDuda('h');
+    expect(await a.leerDuda(), 'h');
     expect(await a.leer(), 't');
     await a.borrarDuda();
-    expect(await a.leerDuda(), isFalse);
+    expect(await a.leerDuda(), isNull);
     expect(await a.leer(), 't');
   });
 
@@ -119,12 +119,12 @@ void main() {
 
   group('Sesion', () {
     late ClienteFalso api;
-    late AlmacenMemoria almacen;
+    late _AlmacenQueFalla almacen;
     late Sesion s;
 
     setUp(() {
       api = ClienteFalso();
-      almacen = AlmacenMemoria();
+      almacen = _AlmacenQueFalla();
       s = Sesion(api: api, almacen: almacen);
     });
 
@@ -141,7 +141,7 @@ void main() {
           s.eliminarCuenta(ClienteFalso.contrasenaMaria),
           throwsA(isA<ErrorApi>()),
         );
-        expect(almacen.duda, isTrue);
+        expect(almacen.duda, isNotNull);
         // Se abre otra vez, con lo que quedó en el teléfono.
         s = Sesion(api: api, almacen: almacen);
       });
@@ -150,7 +150,7 @@ void main() {
         // Primero sin red: la duda sigue.
         await s.iniciar();
         expect(s.estado, EstadoSesion.errorArranque);
-        expect(almacen.duda, isTrue);
+        expect(almacen.duda, isNotNull);
         api
           ..sinConexion = false
           ..fallas['yo'] = _error401('NO_AUTENTICADO');
@@ -159,14 +159,14 @@ void main() {
         expect(s.fin, FinDeSesion.salida);
         expect(almacen.token, isNull);
         expect(almacen.celular, isNull);
-        expect(almacen.duda, isFalse);
+        expect(almacen.duda, isNull);
       });
 
       test('si la cuenta sigue, la duda se quita y después sí vence', () async {
         api.sinConexion = false;
         await s.iniciar();
         expect(s.estado, EstadoSesion.activa);
-        expect(almacen.duda, isFalse);
+        expect(almacen.duda, isNull);
         s = Sesion(api: api, almacen: almacen);
         api.fallas['yo'] = _error401('NO_AUTENTICADO');
         await s.iniciar();
@@ -177,16 +177,125 @@ void main() {
         api.sinConexion = false;
         almacen.token = null;
         await s.iniciar();
-        expect(almacen.duda, isFalse);
+        expect(almacen.duda, isNull);
       });
 
       test('entrar de nuevo la quita', () async {
         await s.iniciar();
         api.sinConexion = false;
         await s.entrar(await maria());
-        expect(almacen.duda, isFalse);
+        expect(almacen.duda, isNull);
         expect(s.eliminacionIncierta, isFalse);
       });
+
+      test('la marca no lleva el token', () {
+        final t = almacen.token!;
+        expect(almacen.duda, huella(t));
+        expect(almacen.duda, isNot(contains(t)));
+        expect(huella('a'), 'af63dc4c8601ec8c'); // Valor publicado de FNV-1a.
+      });
+
+      test('si no se dejó borrar, no pasa a la cuenta siguiente', () async {
+        almacen.fallanBorrados = 99;
+        await s.iniciar();
+        api.sinConexion = false;
+        await s.entrar(await maria());
+        expect(almacen.duda, isNotNull);
+        s = Sesion(api: api, almacen: almacen);
+        api.fallas['yo'] = _error401('NO_AUTENTICADO');
+        await s.iniciar();
+        expect(s.fin, FinDeSesion.vencida);
+        expect(almacen.celular, isNotNull);
+      });
+
+      test('si el borrado falla una vez, entrar la borra', () async {
+        almacen
+          ..token = null
+          ..fallanBorrados = 1;
+        await s.iniciar();
+        expect(almacen.duda, isNotNull);
+        api.sinConexion = false;
+        await s.entrar(await maria());
+        expect(almacen.duda, isNull);
+      });
+
+      test('si la lectura falla al abrir, entrar la borra', () async {
+        almacen.fallanLecturas = 1;
+        await s.iniciar();
+        expect(s.eliminacionIncierta, isFalse);
+        expect(almacen.duda, isNotNull);
+        api.sinConexion = false;
+        await s.entrar(await maria());
+        expect(almacen.duda, isNull);
+      });
+
+      test('SIN_TITULARES al abrir no es una cuenta eliminada', () async {
+        api
+          ..sinConexion = false
+          ..fallas['yo'] = _error401('SIN_TITULARES');
+        await s.iniciar();
+        expect(s.fin, FinDeSesion.sinTitulares);
+        expect(almacen.duda, isNull);
+      });
+    });
+
+    group('con la duda y la app abierta', () {
+      setUp(() async {
+        await s.entrar(await maria());
+        api.sinConexion = true;
+        await expectLater(
+          s.eliminarCuenta(ClienteFalso.contrasenaMaria),
+          throwsA(isA<ErrorApi>()),
+        );
+        api.sinConexion = false;
+        expect(s.eliminacionIncierta, isTrue);
+      });
+
+      test('SIN_TITULARES no es una cuenta eliminada', () async {
+        s.expulsar(_error401('SIN_TITULARES'));
+        await pumpEventQueue();
+        expect(s.fin, FinDeSesion.sinTitulares);
+        expect(almacen.duda, isNull);
+      });
+
+      test('SIN_TITULARES al repetir la eliminación tampoco', () async {
+        api.fallas['eliminarCuenta'] = _error401('SIN_TITULARES');
+        await expectLater(
+          s.eliminarCuenta('x'),
+          throwsA(
+            isA<ErrorApi>().having((e) => e.codigo, 'codigo', 'SIN_TITULARES'),
+          ),
+        );
+        expect(s.fin, isNot(FinDeSesion.salida));
+      });
+
+      test('una contraseña incorrecta la quita: la cuenta existe', () async {
+        api.fallas['eliminarCuenta'] = _error401('CONTRASENA_INCORRECTA');
+        await expectLater(s.eliminarCuenta('x'), throwsA(isA<ErrorApi>()));
+        expect(s.eliminacionIncierta, isFalse);
+        expect(almacen.duda, isNull);
+        s.expulsar(_error401('NO_AUTENTICADO'));
+        await pumpEventQueue();
+        expect(s.fin, FinDeSesion.vencida);
+      });
+
+      for (final (nombre, pedir) in [
+        (
+          'aceptar el aviso',
+          () => s.aceptarAviso(api.vigentes.avisoPrivacidad),
+        ),
+        (
+          'aceptar los términos',
+          () => s.aceptarTerminos(api.vigentes.terminos),
+        ),
+        ('elegir titular', () => s.elegirTitular(s.yo!.titulares.first.id)),
+      ]) {
+        test('$nombre la quita: la API contestó con la cuenta', () async {
+          await pedir();
+          expect(s.eliminacionIncierta, isFalse);
+          expect(almacen.duda, isNull);
+        });
+      }
     });
 
     test('entrar sin titular activo pide elegir', () async {
@@ -448,6 +557,50 @@ void main() {
       }
     });
 
+    test(
+      'si al preguntar por la cuenta contesta SIN_TITULARES, existe',
+      () async {
+        await s.entrar(_sesionDe('viejo'));
+        pendiente('/cuenta/eliminar').completeError(http.ClientException('x'));
+        pendiente('/yo').complete(_respuesta(401, _sinTitulares));
+        await expectLater(s.eliminarCuenta('x'), throwsA(isA<ErrorApi>()));
+        await pumpEventQueue();
+        expect(s.fin, FinDeSesion.sinTitulares);
+        expect(almacen.celular, isNotEmpty);
+        expect(almacen.duda, isNull);
+      },
+    );
+
+    test('si otra petición recibe SIN_TITULARES mientras se pregunta, '
+        'existe', () async {
+      await s.entrar(_sesionDe('viejo'));
+      pendiente('/cuenta/eliminar').completeError(http.ClientException('x'));
+      final yo = pendiente('/yo');
+      final pedido = expectLater(
+        s.eliminarCuenta('x'),
+        throwsA(isA<ErrorApi>()),
+      );
+      await pumpEventQueue();
+      s.expulsar(_error401('SIN_TITULARES'));
+      yo.completeError(http.ClientException('x'));
+      await pedido;
+      expect(s.fin, FinDeSesion.sinTitulares);
+      expect(almacen.celular, isNotEmpty);
+    });
+
+    test('SIN_TITULARES de otra petición antes de perderse la respuesta: '
+        'existe', () async {
+      await s.entrar(_sesionDe('viejo'));
+      final borrado = pendiente('/cuenta/eliminar');
+      final pedido = s.eliminarCuenta('x');
+      await pumpEventQueue();
+      s.expulsar(_error401('SIN_TITULARES'));
+      borrado.completeError(http.ClientException('x'));
+      await pedido;
+      expect(s.fin, FinDeSesion.sinTitulares);
+      expect(almacen.celular, isNotEmpty);
+    });
+
     for (final (nombre, ruta, pedir) in [
       (
         'aceptar el aviso',
@@ -561,6 +714,8 @@ void main() {
 
 const _noAutenticado = {'codigo': 'NO_AUTENTICADO', 'mensaje': 'x'};
 
+const _sinTitulares = {'codigo': 'SIN_TITULARES', 'mensaje': 'x'};
+
 const _documento = DocumentoLegal(
   version: '2026-12-20',
   sha256: 'sha-demo',
@@ -614,10 +769,10 @@ class _AlmacenRoto implements Almacen {
   Future<void> borrarCelular() async => throw Exception('sin acceso');
 
   @override
-  Future<bool> leerDuda() async => throw Exception('sin acceso');
+  Future<String?> leerDuda() async => throw Exception('sin acceso');
 
   @override
-  Future<void> guardarDuda() async => throw Exception('sin acceso');
+  Future<void> guardarDuda(String h) async => throw Exception('no: $h');
 
   @override
   Future<void> borrarDuda() async => throw Exception('sin acceso');
@@ -626,4 +781,17 @@ class _AlmacenRoto implements Almacen {
 class _AlmacenSinBorrar extends AlmacenMemoria {
   @override
   Future<void> borrar() async => throw Exception('no se puede');
+}
+
+/// La marca no se deja leer o borrar las primeras veces.
+class _AlmacenQueFalla extends AlmacenMemoria {
+  int fallanLecturas = 0, fallanBorrados = 0;
+
+  @override
+  Future<String?> leerDuda() async =>
+      fallanLecturas-- > 0 ? throw Exception('sin acceso') : duda;
+
+  @override
+  Future<void> borrarDuda() async =>
+      fallanBorrados-- > 0 ? throw Exception('sin acceso') : duda = null;
 }

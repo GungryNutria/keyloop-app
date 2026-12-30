@@ -14,9 +14,9 @@ abstract class Almacen {
   Future<void> guardarCelular(String celular);
   Future<void> borrarCelular();
 
-  /// Si quedó la duda de una cuenta eliminada ([Sesion.eliminacionIncierta]).
-  Future<bool> leerDuda();
-  Future<void> guardarDuda();
+  /// La marca de [Sesion.eliminacionIncierta]: la huella del token de esa cuenta.
+  Future<String?> leerDuda();
+  Future<void> guardarDuda(String huella);
   Future<void> borrarDuda();
 }
 
@@ -57,10 +57,11 @@ class AlmacenSeguro implements Almacen {
   Future<void> borrarCelular() => _almacen.delete(key: _claveCelular);
 
   @override
-  Future<bool> leerDuda() async => await _almacen.read(key: _claveDuda) != null;
+  Future<String?> leerDuda() => _almacen.read(key: _claveDuda);
 
   @override
-  Future<void> guardarDuda() => _almacen.write(key: _claveDuda, value: '1');
+  Future<void> guardarDuda(String huella) =>
+      _almacen.write(key: _claveDuda, value: huella);
 
   @override
   Future<void> borrarDuda() => _almacen.delete(key: _claveDuda);
@@ -71,7 +72,7 @@ class AlmacenMemoria implements Almacen {
   AlmacenMemoria([this.token]);
   String? token;
   String? celular;
-  bool duda = false;
+  String? duda;
 
   @override
   Future<String?> leer() async => token;
@@ -92,13 +93,13 @@ class AlmacenMemoria implements Almacen {
   Future<void> borrarCelular() async => celular = null;
 
   @override
-  Future<bool> leerDuda() async => duda;
+  Future<String?> leerDuda() async => duda;
 
   @override
-  Future<void> guardarDuda() async => duda = true;
+  Future<void> guardarDuda(String huella) async => duda = huella;
 
   @override
-  Future<void> borrarDuda() async => duda = false;
+  Future<void> borrarDuda() async => duda = null;
 }
 
 enum EstadoSesion {
@@ -127,6 +128,17 @@ enum FinDeSesion {
 
   /// 401 `SIN_TITULARES`: la caja dio de baja su celular; entrar otra vez no sirve.
   sinTitulares,
+}
+
+/// FNV-1a de 64 bits, para saber de qué token es una marca sin guardarlo otra vez. Es
+/// fija entre versiones de Dart; `hashCode` no lo promete.
+@visibleForTesting
+String huella(String token) {
+  var h = 0xcbf29ce484222325;
+  for (final b in token.codeUnits) {
+    h = (h ^ b) * 0x100000001b3;
+  }
+  return BigInt.from(h).toUnsigned(64).toRadixString(16);
 }
 
 /// Con qué sesión y de qué ficha.
@@ -183,7 +195,10 @@ class Sesion extends ChangeNotifier {
       token = null;
     }
     try {
-      eliminacionIncierta = await almacen.leerDuda();
+      final marca = await almacen.leerDuda();
+      // De otro token: el almacén no dejó borrarla y no es de esta cuenta.
+      final t = token;
+      eliminacionIncierta = t != null && marca == huella(t);
     } catch (e) {
       _avisarFallo('leer la duda', e);
     }
@@ -201,7 +216,7 @@ class Sesion extends ChangeNotifier {
       await _quitarDuda();
     } on ErrorApi catch (e) {
       if (e.estado == 401) {
-        if (duda) return cuentaEliminada();
+        if (duda && _yaNoExiste(e)) return cuentaEliminada();
         await _olvidar(_finPor(e));
       } else {
         errorArranque = e;
@@ -297,9 +312,12 @@ class Sesion extends ChangeNotifier {
       if (token != antes && !(token == null && e.resultadoIncierto)) return;
       if (token == null) {
         // Otra petición ya recibió el 401 de una cuenta que no existe.
+        if (fin == FinDeSesion.sinTitulares) return;
       } else if (e.resultadoIncierto) {
-        if (!await _seElimino(antes)) rethrow;
-      } else if (!eliminacionIncierta || !e.noAutorizado) {
+        if (!await _seElimino(antes!)) rethrow;
+      } else if (!eliminacionIncierta || !_yaNoExiste(e)) {
+        // Para comparar la contraseña, la API tuvo que encontrar la cuenta.
+        if (e.codigo == 'CONTRASENA_INCORRECTA') await _quitarDuda();
         rethrow;
       }
     }
@@ -308,10 +326,10 @@ class Sesion extends ChangeNotifier {
     if (token == antes || token == null) await cuentaEliminada();
   }
 
-  Future<bool> _seElimino(String? antes) async {
+  Future<bool> _seElimino(String antes) async {
     eliminacionIncierta = true;
     try {
-      await almacen.guardarDuda();
+      await almacen.guardarDuda(huella(antes));
     } catch (e) {
       _avisarFallo('guardar la duda', e);
     }
@@ -320,6 +338,10 @@ class Sesion extends ChangeNotifier {
       await _quitarDuda();
       return false;
     } on ErrorApi catch (e) {
+      if (e.codigo == 'SIN_TITULARES' || fin == FinDeSesion.sinTitulares) {
+        await _quitarDuda();
+        return false;
+      }
       if (token != antes || e.noAutorizado) return true;
       // Si la app se cierra antes de saberlo, que no quede el celular.
       await _borrarCelular();
@@ -327,9 +349,14 @@ class Sesion extends ChangeNotifier {
     }
   }
 
-  /// La API contestó con la cuenta, o ya no hay sesión de la que dudar.
+  /// El 401 de una cuenta eliminada. `SIN_TITULARES` es de una que existe: la caja dio
+  /// de baja el celular.
+  static bool _yaNoExiste(ErrorApi e) =>
+      e.noAutorizado && e.codigo != 'SIN_TITULARES';
+
+  /// La API contestó con la cuenta, o ya no hay sesión de la que dudar. Borra siempre:
+  /// si no se pudo leer o borrar antes, la memoria no dice lo que quedó guardado.
   Future<void> _quitarDuda() async {
-    if (!eliminacionIncierta) return;
     eliminacionIncierta = false;
     try {
       await almacen.borrarDuda();
@@ -357,7 +384,7 @@ class Sesion extends ChangeNotifier {
   /// Un 401 de cualquier petición con Bearer: borra el token y regresa a la entrada.
   void expulsar(ErrorApi error) {
     if (estado == EstadoSesion.sinSesion) return;
-    if (eliminacionIncierta) {
+    if (eliminacionIncierta && _yaNoExiste(error)) {
       cuentaEliminada();
       return;
     }

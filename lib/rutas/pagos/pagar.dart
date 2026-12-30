@@ -268,15 +268,7 @@ class _PagarPantallaState extends State<PagarPantalla>
 
   Widget _resumen(APagar a) {
     final e = _error;
-    final alerta =
-        aviso ??
-        (e == null
-            ? null
-            : avisoAlPagar(
-                e,
-                ahora(),
-                titulo: 'No pudimos cargar lo que pagas.',
-              ));
+    final alerta = aviso ?? avisoDeLaCuenta(e);
     final divide = a.division.length > 1;
     return Tarjeta(
       titulo: 'Resumen y pago',
@@ -313,12 +305,10 @@ class _PagarPantallaState extends State<PagarPantalla>
                 key: _alerta,
                 child: AlertaDePago(
                   alerta,
-                  boton: alerta.cambioLaCuenta
-                      ? 'Ver lo que debes ahora'
-                      : aviso == null && !alerta.bloquea
-                      ? 'Reintentar'
-                      : null,
-                  alTocar: alerta.cambioLaCuenta ? datos.invalidar : _calcular,
+                  boton: botonDeLaAlerta(alerta, e),
+                  alTocar: alerta.cambioLaCuenta
+                      ? datos.invalidar
+                      : pedirCuenta,
                 ),
               ),
             const LineaDeTerminos(),

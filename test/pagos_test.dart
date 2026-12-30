@@ -563,6 +563,40 @@ void main() {
       expect(find.text('No pudimos generar tu referencia.'), findsOneWidget);
     });
 
+    testWidgets('sin red al volver: falla la creación y la recarga, y '
+        'Reintentar pide la cuenta otra vez', (tester) async {
+      final api = _Api()
+        ..alCrear = Completer()
+        ..fallanCreaciones = true;
+      await irAPagar(tester, api);
+      await tester.ensureVisible(find.text(_generar));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_generar));
+      await tester.pump();
+      alFondo(tester);
+      await tester.pump(const Duration(hours: 5));
+      api
+        ..sinConexion = true
+        ..fallas['aPagar'] = _sinRed;
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      api.alCrear!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('No pudimos generar tu referencia.'), findsOneWidget);
+      expect(puedeGenerar(tester), isFalse);
+
+      api
+        ..alCrear = null
+        ..fallanCreaciones = false
+        ..sinConexion = false
+        ..fallas.clear();
+      await tocarEn(tester, find.text('Reintentar'));
+      expect(find.text('No pudimos generar tu referencia.'), findsNothing);
+      expect(puedeGenerar(tester), isTrue);
+      await tocarEn(tester, find.text(_generar));
+      expect(_esReferencia, findsOneWidget);
+    });
+
     testWidgets('con una respuesta definitiva la llave se renueva', (
       tester,
     ) async {
@@ -1405,6 +1439,40 @@ void main() {
       expect(find.textContaining(r'= $1,509.00'), findsOneWidget);
       expect(habilitado(tester, boton), isTrue);
       expect(find.text('No pudimos generar tu referencia.'), findsOneWidget);
+    });
+
+    testWidgets('sin red al volver: falla la creación y la recarga, y '
+        'Reintentar pide la cuenta otra vez', (tester) async {
+      final api = await pagarElPrimero(tester);
+      api
+        ..alCrear = Completer()
+        ..fallanCreaciones = true;
+      await tester.ensureVisible(find.text(boton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(boton));
+      await tester.pump();
+      alFondo(tester);
+      await tester.pump(const Duration(hours: 5));
+      api
+        ..sinConexion = true
+        ..fallas['aPagar'] = _sinRed;
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      api.alCrear!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('No pudimos generar tu referencia.'), findsOneWidget);
+      expect(habilitado(tester, boton), isFalse);
+
+      api
+        ..alCrear = null
+        ..fallanCreaciones = false
+        ..sinConexion = false
+        ..fallas.clear();
+      await tocarEn(tester, find.text('Reintentar'));
+      expect(find.text('No pudimos generar tu referencia.'), findsNothing);
+      expect(habilitado(tester, boton), isTrue);
+      await tocarEn(tester, find.text(boton));
+      expect(_esReferencia, findsOneWidget);
     });
 
     testWidgets('si se pierde la respuesta, encuentra el segundo pago', (
