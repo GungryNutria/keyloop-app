@@ -8,7 +8,6 @@ import '../../comun/carga.dart';
 import '../../comun/esqueleto.dart';
 import '../../comun/formato.dart';
 import '../../comun/piezas.dart';
-import '../../comun/reloj.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
@@ -60,13 +59,13 @@ class _SiguientePagoState extends State<SiguientePago>
   @override
   void initState() {
     super.initState();
-    datos.addListener(_recargar);
+    datos.addListener(recargar);
     _vista.recargar();
   }
 
   @override
   void dispose() {
-    datos.removeListener(_recargar);
+    datos.removeListener(recargar);
     _vista.dispose();
     super.dispose();
   }
@@ -79,13 +78,13 @@ class _SiguientePagoState extends State<SiguientePago>
   int _turno = 0;
 
   @override
-  void alVolver() => _recargar();
+  void alVolver() => recargar();
 
-  Future<void> _recargar() async {
-    if (saliendo || creando) return;
+  @override
+  Future<void> pedirCuenta({bool conAviso = false}) async {
     final mio = ++_turno;
     setState(() {
-      aviso = null;
+      if (!conAviso) aviso = null;
       _error = null;
       _recargando = true;
     });
@@ -124,15 +123,7 @@ class _SiguientePagoState extends State<SiguientePago>
       return const SizedBox.shrink();
     }
     final e = _error;
-    final alerta =
-        aviso ??
-        (e == null
-            ? null
-            : avisoAlPagar(
-                e,
-                ahora(),
-                titulo: 'No pudimos cargar lo que pagas.',
-              ));
+    final alerta = aviso ?? avisoDeLaCuenta(e);
     final parte = pagosDeLaDivision(a, conPeriodo: true).first;
     final g = parte.grupo;
     return Container(
@@ -156,11 +147,7 @@ class _SiguientePagoState extends State<SiguientePago>
           if (alerta != null)
             AlertaDePago(
               alerta,
-              boton: alerta.cambioLaCuenta
-                  ? 'Ver lo que debes ahora'
-                  : aviso == null && !alerta.bloquea
-                  ? 'Reintentar'
-                  : null,
+              boton: botonDeLaAlerta(alerta, e),
               alTocar: datos.invalidar,
             ),
           const LineaDeTerminos(),
