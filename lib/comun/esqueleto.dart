@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/tokens.dart';
@@ -66,4 +68,38 @@ class EsqueletoLista extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Muestra [child] solo si la carga tarda más de 300 ms: antes de eso, estorba.
+class EsqueletoDemorado extends StatefulWidget {
+  const EsqueletoDemorado({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<EsqueletoDemorado> createState() => _EsqueletoDemoradoState();
+}
+
+class _EsqueletoDemoradoState extends State<EsqueletoDemorado> {
+  bool _visible = false;
+  late final Timer _espera;
+
+  @override
+  void initState() {
+    super.initState();
+    _espera = Timer(
+      const Duration(milliseconds: 300),
+      () => setState(() => _visible = true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _espera.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _visible
+      ? Semantics(label: 'Cargando', child: widget.child)
+      : const SizedBox.shrink();
 }

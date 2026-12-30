@@ -1,8 +1,13 @@
 import '../api/modelos.dart';
 
-const mensajeSinConexion =
-    'No hay conexión. Revisa tu internet e intenta de nuevo.';
+const mensajeSinConexion = 'Sin conexión. Reintenta cuando tengas señal.';
 const mensajeNoRegistrado = 'Tu celular no está registrado. Pídelo en la caja.';
+const ayudaNoRegistrado =
+    'En la caja de tu privada lo dan de alta en tu ficha; después vuelve aquí.';
+
+/// La API pidió un paso que esta app no tiene.
+const mensajeSinCamino =
+    'No pudimos continuar con este celular. Reintenta; si sigue igual, pide ayuda en la caja de tu privada.';
 const mensajeContrasenaIncorrecta = 'La contraseña no es correcta.';
 
 /// "45 segundos", "1 minuto", "3 minutos".

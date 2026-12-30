@@ -76,7 +76,7 @@ class _MisTagsPantallaState extends State<MisTagsPantalla> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        titular?.privada.nombre ?? 'Keyloop',
+                        titular?.privada.nombre ?? 'InnovAccess',
                         style: Estilos.tituloBarra,
                       ),
                       Semantics(

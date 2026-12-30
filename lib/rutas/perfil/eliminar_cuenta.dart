@@ -4,8 +4,22 @@ import '../../api/cliente.dart';
 import '../../api/modelos.dart';
 import '../../comun/campo_contrasena.dart';
 import '../../comun/errores.dart';
+import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
+
+/// Pregunta y, si la cuenta se borró, cierra la sesión en el teléfono.
+Future<void> eliminarCuenta(
+  BuildContext context, {
+  required ApiResidente api,
+  required Sesion sesion,
+}) async {
+  final borrada = await showDialog<bool>(
+    context: context,
+    builder: (_) => DialogoEliminarCuenta(api: api),
+  );
+  if (borrada == true) await sesion.cuentaEliminada();
+}
 
 /// Diálogo de confirmación de eliminar la cuenta (REQ-R11, REQ-R24): explica que los
 /// TAGs y los datos siguen en la caja y pide la contraseña. Devuelve `true` si se borró.

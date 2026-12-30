@@ -99,7 +99,7 @@ void main() {
     api.sinConexion = true;
     await tocar(tester, 'Guardar');
     expect(
-      find.text('No hay conexión. Revisa tu internet e intenta de nuevo.'),
+      find.text('Sin conexión. Reintenta cuando tengas señal.'),
       findsOneWidget,
     );
     api.sinConexion = false;

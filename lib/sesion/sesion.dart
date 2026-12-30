@@ -4,19 +4,23 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../api/cliente.dart';
 import '../api/modelos.dart';
 
-/// Dónde se guarda el token entre aperturas de la app.
-abstract class AlmacenToken {
+/// Lo que la app guarda en el teléfono: el token y el celular con el que se entró. El
+/// celular sigue ahí al salir, para que Entrar lo traiga escrito.
+abstract class Almacen {
   Future<String?> leer();
   Future<void> guardar(String token);
   Future<void> borrar();
+  Future<String?> leerCelular();
+  Future<void> guardarCelular(String celular);
+  Future<void> borrarCelular();
 }
 
 /// Keystore (Android) / Keychain (iOS) vía `flutter_secure_storage`.
-class AlmacenSeguro implements AlmacenToken {
+class AlmacenSeguro implements Almacen {
   AlmacenSeguro([FlutterSecureStorage? almacen])
     : _almacen =
           almacen ??
-          // El token no sale del teléfono: ni en respaldos ni en iCloud.
+          // Nada de esto sale del teléfono: ni en respaldos ni en iCloud.
           const FlutterSecureStorage(
             iOptions: IOSOptions(
               accessibility: KeychainAccessibility.first_unlock_this_device,
@@ -24,6 +28,7 @@ class AlmacenSeguro implements AlmacenToken {
           );
   final FlutterSecureStorage _almacen;
   static const _clave = 'keyloop_token';
+  static const _claveCelular = 'keyloop_celular';
 
   @override
   Future<String?> leer() => _almacen.read(key: _clave);
@@ -34,12 +39,23 @@ class AlmacenSeguro implements AlmacenToken {
 
   @override
   Future<void> borrar() => _almacen.delete(key: _clave);
+
+  @override
+  Future<String?> leerCelular() => _almacen.read(key: _claveCelular);
+
+  @override
+  Future<void> guardarCelular(String celular) =>
+      _almacen.write(key: _claveCelular, value: celular);
+
+  @override
+  Future<void> borrarCelular() => _almacen.delete(key: _claveCelular);
 }
 
-/// Para pruebas: el token vive en memoria.
-class AlmacenMemoria implements AlmacenToken {
+/// Para pruebas: todo vive en memoria.
+class AlmacenMemoria implements Almacen {
   AlmacenMemoria([this.token]);
   String? token;
+  String? celular;
 
   @override
   Future<String?> leer() async => token;
@@ -49,6 +65,15 @@ class AlmacenMemoria implements AlmacenToken {
 
   @override
   Future<void> borrar() async => token = null;
+
+  @override
+  Future<String?> leerCelular() async => celular;
+
+  @override
+  Future<void> guardarCelular(String c) async => celular = c;
+
+  @override
+  Future<void> borrarCelular() async => celular = null;
 }
 
 enum EstadoSesion {
@@ -86,13 +111,16 @@ class Sesion extends ChangeNotifier {
   Sesion({required this.api, required this.almacen});
 
   final ApiResidente api;
-  final AlmacenToken almacen;
+  final Almacen almacen;
 
   EstadoSesion estado = EstadoSesion.iniciando;
   String? token;
   Yo? yo;
   ErrorApi? errorArranque;
   FinDeSesion fin = FinDeSesion.ninguno;
+
+  /// Con el que se entró la última vez en este teléfono; vacío si no hay.
+  String celular = '';
 
   /// Lo que la API exige antes de dar datos; null si nada o si no hay sesión.
   Compuerta? get compuerta => yo?.compuerta;
@@ -102,6 +130,11 @@ class Sesion extends ChangeNotifier {
     estado = EstadoSesion.iniciando;
     errorArranque = null;
     notifyListeners();
+    try {
+      celular = await almacen.leerCelular() ?? '';
+    } catch (e) {
+      _avisarFallo('leer el celular', e);
+    }
     try {
       final guardado = await almacen.leer();
       token = guardado == null || guardado.isEmpty ? null : guardado;
@@ -136,6 +169,12 @@ class Sesion extends ChangeNotifier {
       await almacen.guardar(r.token);
     } catch (e) {
       _avisarFallo('guardar', e);
+    }
+    celular = r.yo.celular;
+    try {
+      await almacen.guardarCelular(celular);
+    } catch (e) {
+      _avisarFallo('guardar el celular', e);
     }
     fin = FinDeSesion.ninguno;
     _aplicar(r.yo);
@@ -184,6 +223,12 @@ class Sesion extends ChangeNotifier {
 
   /// La cuenta se eliminó: no queda sesión que cerrar en la API.
   Future<void> cuentaEliminada() async {
+    celular = '';
+    try {
+      await almacen.borrarCelular();
+    } catch (e) {
+      _avisarFallo('borrar el celular', e);
+    }
     await _olvidar(FinDeSesion.salida);
     notifyListeners();
   }

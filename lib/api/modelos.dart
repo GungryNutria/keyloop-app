@@ -34,7 +34,7 @@ class ErrorApi implements Exception {
   final String mensaje;
   final List<CampoInvalido> campos;
 
-  /// detalles.reintentarEnSegundos (429), detalles.intentosRestantes (422),
+  /// detalles.reintentarEnSegundos (429),
   /// detalles.campos (409 `DATO_YA_CAPTURADO`: lista de nombres)...
   final Map<String, dynamic> detalles;
 
@@ -53,7 +53,6 @@ class ErrorApi implements Exception {
   Compuerta? get compuerta => estado == 409 ? Compuerta.desde(codigo) : null;
 
   int? get reintentarEnSegundos => _entero(detalles['reintentarEnSegundos']);
-  int? get intentosRestantes => _entero(detalles['intentosRestantes']);
 
   CampoInvalido? campo(String nombre) {
     for (final c in campos) {
@@ -298,74 +297,23 @@ class DocumentosLegales {
       );
 }
 
+/// POST /residente/acceso/celular: qué sigue con ese celular.
 enum Siguiente {
   contrasena('contrasena'),
-  codigo('codigo'),
 
-  /// Primera vez sin codigo de verificacion: sigue `POST acceso/crear`.
+  /// Está registrado y no tiene contraseña: sigue `POST acceso/crear`.
   crear('crear'),
-  noRegistrado('no_registrado');
+  noRegistrado('no_registrado'),
+
+  /// Algo que esta app no sabe hacer, como `codigo` (la entrada con código de
+  /// verificación): la pantalla lo dice y deja reintentar.
+  desconocido('');
 
   const Siguiente(this.valor);
   final String valor;
 
   static Siguiente desde(String? c) =>
-      values.firstWhere((e) => e.valor == c, orElse: () => noRegistrado);
-}
-
-enum Proposito {
-  activar('activar'),
-  recuperar('recuperar');
-
-  const Proposito(this.codigo);
-  final String codigo;
-}
-
-/// POST /residente/acceso/celular.
-class SiguientePaso {
-  const SiguientePaso({
-    required this.siguiente,
-    this.recuperaEnCaja = false,
-    this.celularEnmascarado,
-    this.reenviarEnSegundos,
-    this.venceEnSegundos,
-  });
-  final Siguiente siguiente;
-
-  /// `recuperacion: 'caja'`: no hay codigos; si olvido su contrasena, la
-  /// restablece la caja.
-  final bool recuperaEnCaja;
-
-  /// Solo con [Siguiente.codigo]: a donde se mando (`••• ••• 4567`).
-  final String? celularEnmascarado;
-  final int? reenviarEnSegundos;
-  final int? venceEnSegundos;
-
-  factory SiguientePaso.fromJson(Map<String, dynamic> j) => SiguientePaso(
-    siguiente: Siguiente.desde(j['siguiente'] as String?),
-    recuperaEnCaja: j['recuperacion'] == 'caja',
-    celularEnmascarado: j['celularEnmascarado'] as String?,
-    reenviarEnSegundos: _entero(j['reenviarEnSegundos']),
-    venceEnSegundos: _entero(j['venceEnSegundos']),
-  );
-}
-
-/// POST /residente/acceso/codigo.
-class RespuestaCodigo {
-  const RespuestaCodigo({
-    required this.celularEnmascarado,
-    required this.reenviarEnSegundos,
-    required this.venceEnSegundos,
-  });
-  final String celularEnmascarado;
-  final int reenviarEnSegundos;
-  final int venceEnSegundos;
-
-  factory RespuestaCodigo.fromJson(Map<String, dynamic> j) => RespuestaCodigo(
-    celularEnmascarado: j['celularEnmascarado'] as String,
-    reenviarEnSegundos: _entero(j['reenviarEnSegundos']) ?? 60,
-    venceEnSegundos: _entero(j['venceEnSegundos']) ?? 600,
-  );
+      values.firstWhere((e) => e.valor == c, orElse: () => desconocido);
 }
 
 class VehiculoBreve {

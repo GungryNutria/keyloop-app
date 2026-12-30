@@ -10,8 +10,7 @@ import 'modelos_pagos.dart';
 /// lo que la app ve.
 ///
 /// - [celularMaria] y [celularAna]: tienen contrasena ([contrasenaMaria], [contrasenaAna]).
-/// - [celularNuevo]: primera vez; el codigo es [codigoCorrecto]. Con [sinCodigos],
-///   crea su cuenta sin codigo.
+/// - [celularNuevo]: registrado y sin contrasena; crea su cuenta.
 /// - con [dosTitulares], María entra con dos titulares (Demo Norte y Demo Sur) y
 ///   tiene que elegir uno (REQ-R15).
 /// - cualquier otro celular: `no_registrado`.
@@ -26,16 +25,12 @@ class ClienteFalso implements ApiResidente {
   static const celularNuevo = '0000000003';
   static const contrasenaMaria = 'Demo1234';
   static const contrasenaAna = 'Demo5678';
-  static const codigoCorrecto = '123456';
 
   /// Retraso simulado de cada llamada (para ver estados de carga).
   final Duration demora;
 
   /// Si es true, toda llamada falla como si no hubiera internet.
   bool sinConexion = false;
-
-  /// Si es true, el código siempre responde `CODIGO_VENCIDO`.
-  bool codigoVencido = false;
 
   /// Si es true, Mis TAGs llega vacío (frame 17b).
   bool sinTags = false;
@@ -46,9 +41,17 @@ class ClienteFalso implements ApiResidente {
   /// Si es true, María tiene dos titulares: entra sin uno activo y elige (REQ-R15).
   bool dosTitulares = false;
 
-  /// Si es true, la API no manda codigos (`CODIGO_MODO=ninguno`): la primera vez es
-  /// `crear` y la contrasena se restablece en la caja.
-  bool sinCodigos = false;
+  /// Si es true, la cuenta tiene pendiente ese documento: los datos responden 409 hasta
+  /// que lo acepte. Crear la cuenta los acepta.
+  bool avisoPendiente = false;
+  bool terminosPendientes = false;
+
+  /// Errores por nombre de llamada ("iniciarSesion"); cada uno se lanza una vez.
+  final Map<String, ErrorApi> fallas = {};
+
+  /// Como en `ClienteHttp`: el token ya no vale, o falta algo de `ResidenteGuard`.
+  void Function(ErrorApi error)? alNoAutorizado;
+  void Function(Compuerta compuerta)? alCompuerta;
 
   /// Lo que sirve `GET /residente/documentos`.
   DocumentosLegales vigentes = const DocumentosLegales(
@@ -78,8 +81,8 @@ class ClienteFalso implements ApiResidente {
   };
   final _Cuenta _mariaSur = _Cuenta.mariaSur();
   final Map<String, _Cuenta> _sesiones = {};
-  final Map<String, int> _intentos = {};
   int _contador = 0;
+  String? _titularActivo;
 
   _Cuenta get _actual =>
       _sesiones.values.isEmpty ? throw _sinSesion() : _sesiones.values.last;
@@ -112,6 +115,30 @@ class ClienteFalso implements ApiResidente {
         mensaje: 'Revisa tu internet e intenta de nuevo.',
       );
     }
+    final falla = fallas.remove(nombre);
+    if (falla == null) return;
+    if (_sesiones.isNotEmpty) {
+      if (falla.noAutorizado) alNoAutorizado?.call(falla);
+      if (falla.compuerta case final c?) alCompuerta?.call(c);
+    }
+    throw falla;
+  }
+
+  /// La cuenta con sesión, si ya aceptó los documentos vigentes.
+  _Cuenta get _conDatos {
+    final c = _actual;
+    final falta = avisoPendiente
+        ? Compuerta.aceptarAviso
+        : terminosPendientes
+        ? Compuerta.aceptarTerminos
+        : null;
+    if (falta == null) return c;
+    alCompuerta?.call(falta);
+    throw ErrorApi(
+      estado: 409,
+      codigo: falta.codigo,
+      mensaje: 'Acepta los documentos vigentes para continuar.',
+    );
   }
 
   @override
@@ -121,96 +148,11 @@ class ClienteFalso implements ApiResidente {
   }
 
   @override
-  Future<SiguientePaso> consultarCelular(String celular) async {
+  Future<Siguiente> consultarCelular(String celular) async {
     await _paso('consultarCelular');
     final c = _cuentas[celular];
-    if (c == null) {
-      return const SiguientePaso(siguiente: Siguiente.noRegistrado);
-    }
-    if (c.tieneContrasena) {
-      return SiguientePaso(
-        siguiente: Siguiente.contrasena,
-        recuperaEnCaja: sinCodigos,
-      );
-    }
-    if (sinCodigos) return const SiguientePaso(siguiente: Siguiente.crear);
-    return SiguientePaso(
-      siguiente: Siguiente.codigo,
-      celularEnmascarado: _enmascarar(celular),
-      reenviarEnSegundos: 60,
-      venceEnSegundos: 600,
-    );
-  }
-
-  @override
-  Future<RespuestaCodigo> pedirCodigo(
-    String celular,
-    Proposito proposito,
-  ) async {
-    await _paso('pedirCodigo');
-    if (sinCodigos) throw _noEncontrado();
-    _intentos.remove(celular);
-    return RespuestaCodigo(
-      celularEnmascarado: _enmascarar(celular),
-      reenviarEnSegundos: 60,
-      venceEnSegundos: 600,
-    );
-  }
-
-  @override
-  Future<String> verificarCodigo(
-    String celular,
-    Proposito proposito,
-    String codigo,
-  ) async {
-    await _paso('verificarCodigo');
-    if (codigoVencido) {
-      throw const ErrorApi(
-        estado: 422,
-        codigo: 'CODIGO_VENCIDO',
-        mensaje: 'El código venció.',
-      );
-    }
-    if (codigo == codigoCorrecto) return 'verificacion-$celular';
-    final usados = (_intentos[celular] ?? 0) + 1;
-    _intentos[celular] = usados;
-    if (usados >= 5) {
-      throw const ErrorApi(
-        estado: 422,
-        codigo: 'CODIGO_AGOTADO',
-        mensaje: 'Agotaste los intentos.',
-      );
-    }
-    throw ErrorApi(
-      estado: 422,
-      codigo: 'CODIGO_INCORRECTO',
-      mensaje: 'El código no es correcto.',
-      detalles: {'intentosRestantes': 5 - usados},
-    );
-  }
-
-  @override
-  Future<SesionResidente> fijarContrasena({
-    required String celular,
-    required Proposito proposito,
-    required String verificacion,
-    required String contrasena,
-    DocumentosLegales? documentos,
-    bool aceptaAvisos = false,
-  }) async {
-    await _paso('fijarContrasena');
-    if (verificacion != 'verificacion-$celular') {
-      throw const ErrorApi(
-        estado: 422,
-        codigo: 'VERIFICACION_INVALIDA',
-        mensaje: 'Verifica el código otra vez.',
-      );
-    }
-    _validarContrasena(contrasena, 'contrasena');
-    if (proposito == Proposito.activar) _validarDocumentos(documentos);
-    final c = _cuentas[celular]!..contrasena = contrasena;
-    if (proposito == Proposito.activar) c.aceptaAvisos = aceptaAvisos;
-    return _abrir(c);
+    if (c == null) return Siguiente.noRegistrado;
+    return c.tieneContrasena ? Siguiente.contrasena : Siguiente.crear;
   }
 
   @override
@@ -221,7 +163,6 @@ class ClienteFalso implements ApiResidente {
     bool aceptaAvisos = false,
   }) async {
     await _paso('crearCuenta');
-    if (!sinCodigos) throw _noEncontrado();
     _validarContrasena(contrasena, 'contrasena');
     _validarDocumentos(documentos);
     final c = _cuentas[celular];
@@ -282,6 +223,8 @@ class ClienteFalso implements ApiResidente {
       'AVISO_DESACTUALIZADO',
     );
     _validarVigente(d.terminos, vigentes.terminos, 'TERMINOS_DESACTUALIZADOS');
+    avisoPendiente = false;
+    terminosPendientes = false;
   }
 
   static void _validarVigente(
@@ -317,23 +260,21 @@ class ClienteFalso implements ApiResidente {
   SesionResidente _abrir(_Cuenta c) {
     final token = 'token-falso-${++_contador}';
     _sesiones[token] = c;
-    return SesionResidente(
-      token: token,
-      yo: _yo(c, _titulares(c).length > 1 ? null : c.titular.id),
-    );
+    _titularActivo = _titulares(c).length > 1 ? null : c.titular.id;
+    return SesionResidente(token: token, yo: _yo(c));
   }
 
-  Yo _yo(_Cuenta c, String? titularActivoId) => Yo(
+  Yo _yo(_Cuenta c) => Yo(
     celular: c.celular,
     titulares: _titulares(c),
-    titularActivoId: titularActivoId,
+    titularActivoId: _titularActivo,
     avisoPrivacidad: EstadoDocumento(
       vigente: vigentes.avisoPrivacidad.version,
-      aceptado: true,
+      aceptado: !avisoPendiente,
     ),
     terminos: EstadoDocumento(
       vigente: vigentes.terminos.version,
-      aceptado: true,
+      aceptado: !terminosPendientes,
     ),
   );
 
@@ -346,22 +287,23 @@ class ClienteFalso implements ApiResidente {
   @override
   Future<Yo> yo() async {
     await _paso('yo');
-    final c = _actual;
-    return _yo(c, c.titular.id);
+    return _yo(_actual);
   }
 
   @override
   Future<Yo> aceptarAviso(DocumentoLegal aviso) async {
     await _paso('aceptarAviso');
     _validarVigente(aviso, vigentes.avisoPrivacidad, 'AVISO_DESACTUALIZADO');
-    return _yo(_actual, _actual.titular.id);
+    avisoPendiente = false;
+    return _yo(_actual);
   }
 
   @override
   Future<Yo> aceptarTerminos(DocumentoLegal terminos) async {
     await _paso('aceptarTerminos');
     _validarVigente(terminos, vigentes.terminos, 'TERMINOS_DESACTUALIZADOS');
-    return _yo(_actual, _actual.titular.id);
+    terminosPendientes = false;
+    return _yo(_actual);
   }
 
   @override
@@ -375,13 +317,14 @@ class ClienteFalso implements ApiResidente {
       _ => throw _noEncontrado(),
     };
     _sesiones.updateAll((_, _) => elegido);
-    return _yo(c, elegido.titular.id);
+    _titularActivo = titularId;
+    return _yo(c);
   }
 
   @override
   Future<Inicio> inicio() async {
     await _paso('inicio');
-    final c = _actual;
+    final c = _conDatos;
     return Inicio(
       nombre: c.nombre,
       privada: c.titular.privada.nombre,
@@ -394,7 +337,7 @@ class ClienteFalso implements ApiResidente {
   @override
   Future<TagDetalle> tag(String id) async {
     await _paso('tag');
-    final c = _actual;
+    final c = _conDatos;
     // Un TAG ajeno se comporta igual que un id inventado (AC-UX-R17).
     final t = c.tags.where((t) => t.id == id).firstOrNull;
     if (t == null) throw _noEncontrado();
@@ -408,13 +351,13 @@ class ClienteFalso implements ApiResidente {
   @override
   Future<List<VehiculoResidente>> vehiculos() async {
     await _paso('vehiculos');
-    return List.of(_actual.vehiculos);
+    return List.of(_conDatos.vehiculos);
   }
 
   @override
   Future<Perfil> perfil() async {
     await _paso('perfil');
-    return _actual.perfil();
+    return _conDatos.perfil();
   }
 
   @override
@@ -433,7 +376,7 @@ class ClienteFalso implements ApiResidente {
         mensaje: 'Ese dato ya está capturado.',
       );
     }
-    final c = _actual;
+    final c = _conDatos;
     if (c.tenencia != null) {
       throw const ErrorApi(
         estado: 409,
@@ -459,7 +402,7 @@ class ClienteFalso implements ApiResidente {
         mensaje: 'Ese dato ya está capturado.',
       );
     }
-    final c = _actual;
+    final c = _conDatos;
     final i = c.vehiculos.indexWhereId(id);
     if (i < 0) throw _noEncontrado();
     final v = c.vehiculos[i];
@@ -488,13 +431,13 @@ class ClienteFalso implements ApiResidente {
   @override
   Future<AvisosWhatsapp> avisos() async {
     await _paso('avisos');
-    return _avisos(_actual);
+    return _avisos(_conDatos);
   }
 
   @override
   Future<AvisosWhatsapp> cambiarAvisos({required bool acepta}) async {
     await _paso('cambiarAvisos');
-    return _avisos(_actual..aceptaAvisos = acepta);
+    return _avisos(_conDatos..aceptaAvisos = acepta);
   }
 
   void _comprobar(String contrasena) {
@@ -601,8 +544,6 @@ class ClienteFalso implements ApiResidente {
   }
 
   /// "0000000003" -> `••• ••• 0003`, como la API.
-  static String _enmascarar(String celular) =>
-      '••• ••• ${celular.substring(6)}';
 }
 
 extension on List<VehiculoResidente> {

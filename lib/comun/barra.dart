@@ -1,14 +1,73 @@
+import 'dart:math';
+
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Barra de una pantalla con flecha de regreso y título (Detalle del TAG, Completar).
-AppBar barraAtras(BuildContext context, String titulo) => AppBar(
-  leading: IconButton(
-    tooltip: 'Atrás',
-    icon: const Icon(Symbols.arrow_back),
-    onPressed: () => context.canPop() ? context.pop() : context.go('/tags'),
-  ),
-  title: Text(titulo),
-  titleSpacing: 0,
-);
+import '../tema/tokens.dart';
+
+/// Las barras crecen con el texto del sistema hasta 130 %.
+const _escalaMaxima = 1.3;
+
+/// Barra de una pantalla que se abre encima: flecha del sistema y título, centrado en
+/// iPhone y junto a la flecha en Android.
+AppBar barraAtras(
+  BuildContext context,
+  String titulo, {
+  VoidCallback? alVolver,
+}) {
+  final esIphone = Theme.of(context).platform == TargetPlatform.iOS;
+  final escala = min(
+    MediaQuery.textScalerOf(context).scale(16) / 16,
+    _escalaMaxima,
+  );
+  return AppBar(
+    toolbarHeight: 56 * max(1, escala),
+    leading: IconButton(
+      tooltip: 'Atrás',
+      icon: Icon(esIphone ? Symbols.arrow_back_ios_new : Symbols.arrow_back),
+      onPressed:
+          alVolver ??
+          () => context.canPop() ? context.pop() : context.go('/tags'),
+    ),
+    title: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _escalaMaxima,
+      child: Text(titulo, maxLines: 2, textAlign: esIphone ? .center : null),
+    ),
+    centerTitle: esIphone,
+    titleSpacing: 0,
+    systemOverlayStyle: SystemUiOverlayStyle.dark,
+  );
+}
+
+/// Barra de marca: el logo en su placa blanca. Su color cubre la zona de la hora.
+class BarraMarca extends StatelessWidget implements PreferredSizeWidget {
+  const BarraMarca({super.key});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(56);
+
+  @override
+  Widget build(BuildContext context) => AppBar(
+    toolbarHeight: 56,
+    automaticallyImplyLeading: false,
+    backgroundColor: Tk.rail,
+    systemOverlayStyle: SystemUiOverlayStyle.light,
+    centerTitle: false,
+    titleSpacing: Tk.lg,
+    title: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: Tk.xs),
+      decoration: BoxDecoration(
+        color: Tk.surface,
+        borderRadius: BorderRadius.circular(Tk.radioControl),
+      ),
+      child: Image.asset(
+        'assets/logo.png',
+        width: 120,
+        height: 24,
+        semanticLabel: 'InnovAccess',
+      ),
+    ),
+  );
+}

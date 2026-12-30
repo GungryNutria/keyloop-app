@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api/cliente.dart';
@@ -43,7 +44,7 @@ class KeyloopApp extends StatefulWidget {
 
   /// Para pruebas: un cliente y un almacén ya armados.
   final ApiResidente? api;
-  final AlmacenToken? almacen;
+  final Almacen? almacen;
 
   @override
   State<KeyloopApp> createState() => _KeyloopAppState();
@@ -71,6 +72,11 @@ class _KeyloopAppState extends State<KeyloopApp> {
                 alNoAutorizado: (e) => _sesion.expulsar(e),
                 alCompuerta: (c) => _sesion.pedir(c),
               ));
+    if (_api case final ClienteFalso falso) {
+      falso
+        ..alNoAutorizado = ((e) => _sesion.expulsar(e))
+        ..alCompuerta = ((c) => _sesion.pedir(c));
+    }
     _sesion = Sesion(api: _api, almacen: widget.almacen ?? AlmacenSeguro());
     _sesion.iniciar();
   }
@@ -92,6 +98,10 @@ class _KeyloopAppState extends State<KeyloopApp> {
       supportedLocales: const [_espanol],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
+      // Las pantallas sin barra tienen fondo claro: sin esto heredan los íconos blancos
+      // de la barra de marca. Una barra que ponga los suyos manda sobre esto.
+      builder: (_, hijo) =>
+          AnnotatedRegion(value: SystemUiOverlayStyle.dark, child: hijo!),
     );
   }
 }
@@ -113,7 +123,7 @@ class _ArranqueRechazado extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Keyloop no arrancó', style: Estilos.titulo),
+                Text('InnovAccess no arrancó', style: Estilos.titulo),
                 const SizedBox(height: Tk.md),
                 Text(mensaje, style: Estilos.cuerpo),
               ],

@@ -18,7 +18,6 @@ TextStyle _ui(
 /// Estilos de la escala movil del handoff. Nada menor de 14.
 class Estilos {
   Estilos._();
-  static final marca = _ui(32, FontWeight.w700, alto: 1.15);
   static final titulo = _ui(24, FontWeight.w700, alto: 1.2);
   static final tituloBarra = _ui(20, FontWeight.w700, alto: 1.25);
   static final cuerpo = _ui(16, FontWeight.w400, alto: 1.45);
@@ -46,6 +45,68 @@ class Estilos {
     color: Tk.ink,
     height: 1.35,
   );
+  static final montoGrande = _mono(32);
+  static final montoTotal = _mono(24);
+  static final monto = _mono(16);
+  static final datoCopiar = _mono(18);
+
+  /// Un dato de 16 dentro de un texto: el celular, por ejemplo.
+  static const dato = TextStyle(
+    fontFamily: Tk.fuenteMono,
+    fontSize: 16,
+    fontWeight: FontWeight.w500,
+    color: Tk.ink,
+    height: 1.35,
+  );
+}
+
+TextStyle _mono(double size) => TextStyle(
+  fontFamily: Tk.fuenteMono,
+  fontSize: size,
+  fontWeight: FontWeight.w600,
+  color: Tk.ink,
+  height: 1.3,
+);
+
+/// El sistema pide menos movimiento ("Reducir movimiento" en iPhone, "Quitar
+/// animaciones" en Android).
+bool get reducirMovimiento {
+  final a = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
+  return a.reduceMotion || a.disableAnimations;
+}
+
+/// El cambio de pantalla de cada sistema, sin animación con [reducirMovimiento]. El
+/// gesto de volver sigue funcionando: por eso cambia la duración y no la transición.
+class _TransicionDelSistema extends PageTransitionsBuilder {
+  const _TransicionDelSistema(this._base);
+  final PageTransitionsBuilder _base;
+
+  @override
+  Duration get transitionDuration =>
+      reducirMovimiento ? Duration.zero : _base.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      reducirMovimiento ? Duration.zero : _base.reverseTransitionDuration;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      _base.delegatedTransition;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => _base.buildTransitions(
+    route,
+    context,
+    animation,
+    secondaryAnimation,
+    child,
+  );
 }
 
 OutlineInputBorder _borde(Color color, double ancho) => OutlineInputBorder(
@@ -71,8 +132,8 @@ ThemeData temaKeyloop() {
     onInverseSurface: Tk.onPrimary,
     primaryContainer: Tk.indicadorNav,
     onPrimaryContainer: Tk.primary,
-    errorContainer: Tk.suspenderBg,
-    onErrorContainer: Tk.suspenderInk,
+    errorContainer: Tk.surface,
+    onErrorContainer: Tk.error,
   );
 
   final forma = RoundedRectangleBorder(
@@ -85,6 +146,25 @@ ThemeData temaKeyloop() {
     fontFamily: Tk.fuenteUi,
     scaffoldBackgroundColor: Tk.paper,
     dividerColor: Tk.hairline,
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final MapEntry(:key, :value)
+            in const PageTransitionsTheme().builders.entries)
+          key: _TransicionDelSistema(value),
+      },
+    ),
+    checkboxTheme: CheckboxThemeData(
+      side: WidgetStateBorderSide.resolveWith(
+        (estados) => BorderSide(
+          color: estados.contains(WidgetState.disabled)
+              ? Tk.hairline
+              : estados.contains(WidgetState.selected)
+              ? Tk.primary
+              : Tk.inkMuted,
+          width: 2,
+        ),
+      ),
+    ),
     textTheme: TextTheme(
       headlineMedium: Estilos.titulo,
       titleLarge: Estilos.tituloBarra,

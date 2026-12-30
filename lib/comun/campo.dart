@@ -17,6 +17,7 @@ class Campo extends StatelessWidget {
     this.ayuda,
     this.teclado,
     this.ocultar = false,
+    this.secreto = false,
     this.autofocus = false,
     this.enabled = true,
     this.autofill,
@@ -26,6 +27,8 @@ class Campo extends StatelessWidget {
     this.alCambiar,
     this.alEnviar,
     this.sufijo,
+    this.prefijo,
+    this.estilo,
   });
 
   final String etiqueta;
@@ -35,6 +38,9 @@ class Campo extends StatelessWidget {
   final String? ayuda;
   final TextInputType? teclado;
   final bool ocultar;
+
+  /// Una contraseña, aunque esté a la vista: el teclado no la corrige ni la aprende.
+  final bool secreto;
   final bool autofocus;
   final bool enabled;
   final Iterable<String>? autofill;
@@ -47,34 +53,63 @@ class Campo extends StatelessWidget {
   /// Por ejemplo el botón "Mostrar" de la contraseña.
   final Widget? sufijo;
 
+  /// Texto fijo antes de lo escrito, por ejemplo la lada.
+  final String? prefijo;
+  final TextStyle? estilo;
+
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(etiqueta, style: Estilos.etiqueta),
+        // El lector la lee en el campo, no como un texto suelto.
+        ExcludeSemantics(child: Text(etiqueta, style: Estilos.etiqueta)),
         const SizedBox(height: Tk.sm),
-        TextField(
-          controller: controlador,
-          focusNode: foco,
-          obscureText: ocultar,
-          autofocus: autofocus,
-          enabled: enabled,
-          keyboardType: teclado,
-          textInputAction: accion,
-          textCapitalization: capitalizacion,
-          autofillHints: autofill,
-          inputFormatters: formatos,
-          onChanged: alCambiar,
-          onSubmitted: alEnviar,
-          style: Estilos.cuerpo,
-          decoration: InputDecoration(
-            errorText: error,
-            errorMaxLines: 3,
-            helperText: ayuda,
-            helperMaxLines: 3,
-            helperStyle: Estilos.apoyo,
-            suffixIcon: sufijo,
+        Semantics(
+          label: etiqueta,
+          child: TextField(
+            controller: controlador,
+            focusNode: foco,
+            obscureText: ocultar,
+            autocorrect: !secreto,
+            enableSuggestions: !secreto,
+            autofocus: autofocus,
+            enabled: enabled,
+            keyboardType: teclado,
+            textInputAction: accion,
+            textCapitalization: capitalizacion,
+            autofillHints: autofill,
+            inputFormatters: formatos,
+            onChanged: alCambiar,
+            onSubmitted: alEnviar,
+            style: estilo ?? Estilos.cuerpo,
+            // Que el teclado no tape el error ni el botón de abajo.
+            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+            decoration: InputDecoration(
+              errorText: error,
+              errorMaxLines: 3,
+              helperText: ayuda,
+              helperMaxLines: 3,
+              helperStyle: Estilos.apoyo,
+              suffixIcon: sufijo,
+              prefixIcon: prefijo == null
+                  ? null
+                  : ExcludeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          left: Tk.lg,
+                          right: Tk.sm,
+                        ),
+                        child: Text(
+                          prefijo!,
+                          style: (estilo ?? Estilos.cuerpo).copyWith(
+                            color: Tk.inkMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+              prefixIconConstraints: const BoxConstraints(),
+            ),
           ),
         ),
       ],

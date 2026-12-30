@@ -189,66 +189,30 @@ void main() {
       expect(yo.compuerta, Compuerta.aceptarTerminos);
     });
 
-    for (final (respuesta, siguiente, enCaja) in [
-      ({'siguiente': 'contrasena'}, Siguiente.contrasena, false),
-      (
-        {'siguiente': 'contrasena', 'recuperacion': 'caja'},
-        Siguiente.contrasena,
-        true,
-      ),
-      (
-        {
-          'siguiente': 'codigo',
-          'celularEnmascarado': '••• ••• 0001',
-          'reenviarEnSegundos': 60,
-          'venceEnSegundos': 600,
-        },
-        Siguiente.codigo,
-        false,
-      ),
-      ({'siguiente': 'crear'}, Siguiente.crear, false),
-      ({'siguiente': 'no_registrado'}, Siguiente.noRegistrado, false),
+    for (final (valor, siguiente) in [
+      ('contrasena', Siguiente.contrasena),
+      ('crear', Siguiente.crear),
+      ('no_registrado', Siguiente.noRegistrado),
+      // La entrada con código, o algo nuevo: nunca "no registrado".
+      ('codigo', Siguiente.desconocido),
+      ('otro', Siguiente.desconocido),
+      (null, Siguiente.desconocido),
     ]) {
-      test('consultar el celular: $respuesta', () async {
-        final s = _Servidor(respuesta);
-        final r = await s.cliente.consultarCelular('5500000001');
+      test('consultar el celular: siguiente $valor', () async {
+        final s = _Servidor({'siguiente': valor, 'recuperacion': 'caja'});
+        expect(await s.cliente.consultarCelular('5500000001'), siguiente);
         expect(s.ruta, 'POST /acceso/celular');
         expect(s.cuerpo, {'celular': '5500000001'});
         expect(s.peticion.headers.containsKey('Authorization'), isFalse);
-        expect(r.siguiente, siguiente);
-        expect(r.recuperaEnCaja, enCaja);
-        expect(r.celularEnmascarado, respuesta['celularEnmascarado']);
       });
     }
 
-    test('código, verificación e inicio de sesión mandan celular', () async {
-      var s = _Servidor({
-        'celularEnmascarado': '••• ••• 0001',
-        'reenviarEnSegundos': 60,
-        'venceEnSegundos': 600,
+    test('iniciar sesión manda celular y contraseña', () async {
+      final s = _Servidor({
+        ..._yo,
+        'token': 't-1',
+        'requiereElegirTitular': false,
       });
-      final r = await s.cliente.pedirCodigo('5500000001', Proposito.recuperar);
-      expect(s.ruta, 'POST /acceso/codigo');
-      expect(s.cuerpo, {'celular': '5500000001', 'proposito': 'recuperar'});
-      expect(r.celularEnmascarado, '••• ••• 0001');
-
-      s = _Servidor({'verificacion': 'v-1'});
-      expect(
-        await s.cliente.verificarCodigo(
-          '5500000001',
-          Proposito.activar,
-          '123456',
-        ),
-        'v-1',
-      );
-      expect(s.ruta, 'POST /acceso/verificar');
-      expect(s.cuerpo, {
-        'celular': '5500000001',
-        'proposito': 'activar',
-        'codigo': '123456',
-      });
-
-      s = _Servidor({..._yo, 'token': 't-1', 'requiereElegirTitular': false});
       final sesion = await s.cliente.iniciarSesion('5500000001', 'Demo1234');
       expect(s.ruta, 'POST /sesion');
       expect(s.cuerpo, {'celular': '5500000001', 'contrasena': 'Demo1234'});
@@ -275,30 +239,6 @@ void main() {
         'aceptaAvisos': true,
         ...aceptados,
       });
-
-      await s.cliente.fijarContrasena(
-        celular: '5500000001',
-        proposito: Proposito.activar,
-        verificacion: 'v-1',
-        contrasena: 'Demo1234',
-        documentos: _documentos,
-      );
-      expect(s.ruta, 'POST /acceso/contrasena');
-      expect(s.cuerpo, {
-        'celular': '5500000001',
-        'proposito': 'activar',
-        'verificacion': 'v-1',
-        'contrasena': 'Demo1234',
-        ...aceptados,
-      });
-
-      await s.cliente.fijarContrasena(
-        celular: '5500000001',
-        proposito: Proposito.recuperar,
-        verificacion: 'v-1',
-        contrasena: 'Demo1234',
-      );
-      expect((s.cuerpo! as Map).keys, isNot(contains('avisoPrivacidad')));
     });
   });
 
@@ -684,16 +624,16 @@ void main() {
   group('errores', () {
     test('mapea codigo, mensaje y detalles del error', () async {
       final s = _Servidor({
-        'codigo': 'CODIGO_INCORRECTO',
-        'mensaje': 'El código no es correcto.',
-        'detalles': {'intentosRestantes': 3},
-      }, estado: 422);
+        'codigo': 'DEMASIADOS_INTENTOS',
+        'mensaje': 'Demasiados intentos.',
+        'detalles': {'reintentarEnSegundos': 90},
+      }, estado: 429);
       await expectLater(
-        s.cliente.verificarCodigo('5500000001', Proposito.activar, '000000'),
+        s.cliente.iniciarSesion('5500000001', 'x'),
         throwsA(
           isA<ErrorApi>()
-              .having((e) => e.codigo, 'codigo', 'CODIGO_INCORRECTO')
-              .having((e) => e.intentosRestantes, 'intentos', 3),
+              .having((e) => e.codigo, 'codigo', 'DEMASIADOS_INTENTOS')
+              .having((e) => e.reintentarEnSegundos, 'espera', 90),
         ),
       );
     });
@@ -839,21 +779,15 @@ void main() {
   });
 
   group('ClienteFalso', () {
-    test('AC-1: cada celular da su siguiente, en los dos modos', () async {
-      final api = ClienteFalso();
-      Future<Siguiente> paso(String c) async =>
-          (await api.consultarCelular(c)).siguiente;
+    test('AC-1: cada celular da su siguiente', () async {
+      final paso = ClienteFalso().consultarCelular;
       expect(await paso(ClienteFalso.celularMaria), Siguiente.contrasena);
-      expect(await paso(ClienteFalso.celularNuevo), Siguiente.codigo);
-      expect(await paso('5500000000'), Siguiente.noRegistrado);
-      api.sinCodigos = true;
       expect(await paso(ClienteFalso.celularNuevo), Siguiente.crear);
-      final maria = await api.consultarCelular(ClienteFalso.celularMaria);
-      expect(maria.recuperaEnCaja, isTrue);
+      expect(await paso('5500000000'), Siguiente.noRegistrado);
     });
 
     test('crear la cuenta exige los documentos vigentes', () async {
-      final api = ClienteFalso()..sinCodigos = true;
+      final api = ClienteFalso();
       await expectLater(
         api.crearCuenta(
           celular: ClienteFalso.celularNuevo,
@@ -914,17 +848,11 @@ void main() {
         api.iniciarSesion(ClienteFalso.celularMaria, 'mal'),
         _error('CONTRASENA_INCORRECTA'),
       );
-      final v = await api.verificarCodigo(
-        ClienteFalso.celularNuevo,
-        Proposito.activar,
-        ClienteFalso.codigoCorrecto,
-      );
       await expectLater(
-        api.fijarContrasena(
+        api.crearCuenta(
           celular: ClienteFalso.celularNuevo,
-          proposito: Proposito.activar,
-          verificacion: v,
           contrasena: 'corta1',
+          documentos: await api.documentos(),
         ),
         throwsA(
           isA<ErrorApi>().having(
