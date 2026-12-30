@@ -60,13 +60,13 @@ class _SiguientePagoState extends State<SiguientePago>
   @override
   void initState() {
     super.initState();
-    datos.addListener(_recargar);
+    datos.addListener(recargar);
     _vista.recargar();
   }
 
   @override
   void dispose() {
-    datos.removeListener(_recargar);
+    datos.removeListener(recargar);
     _vista.dispose();
     super.dispose();
   }
@@ -79,13 +79,13 @@ class _SiguientePagoState extends State<SiguientePago>
   int _turno = 0;
 
   @override
-  void alVolver() => _recargar();
+  void alVolver() => recargar();
 
-  Future<void> _recargar() async {
-    if (saliendo || creando) return;
+  @override
+  Future<void> pedirCuenta({bool conAviso = false}) async {
     final mio = ++_turno;
     setState(() {
-      aviso = null;
+      if (!conAviso) aviso = null;
       _error = null;
       _recargando = true;
     });

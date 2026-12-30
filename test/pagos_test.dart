@@ -22,6 +22,9 @@ class _Api extends ClienteFalso {
   }
   Completer<void>? alCrear, alCancelar, alConsultar, alCalcular;
 
+  /// No se crea nada: la API lo rechaza después de [alCrear].
+  bool fallanCreaciones = false;
+
   /// Cuántas consultas del pago se quedan sin red.
   int alConsultarFalla = 0;
   ErrorApi? crearPerdido, cancelarPerdido;
@@ -41,6 +44,10 @@ class _Api extends ClienteFalso {
     required String versionTerminos,
     List<String>? anual,
   }) async {
+    if (fallanCreaciones) {
+      await alCrear?.future;
+      throw error(400, 'VALIDACION');
+    }
     final p = await super.crearPago(
       llave: llave,
       versionTerminos: versionTerminos,
@@ -250,6 +257,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Esperando tu transferencia'), findsNothing);
       expect(find.text('Estás al corriente.'), findsOneWidget);
+    });
+
+    testWidgets('el detalle del TAG también está al día al volver', (
+      tester,
+    ) async {
+      final api = _Api();
+      await abrir(tester, api);
+      await entrarComoMaria(tester);
+      await tocarEn(tester, find.textContaining('1000 0002').first);
+      expect(find.text('Pagar en línea'), findsOneWidget);
+      alFondo(tester);
+      await tester.pump(const Duration(hours: 3));
+      // Mientras tanto se pagó en el portal.
+      final p = await api.crearPago(
+        llave: 'portal',
+        versionTerminos: api.vigentes.terminos.version,
+      );
+      api.resolver(p.id, EstadoPago.aplicado);
+      final n = api.veces('tag');
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      expect(api.veces('tag'), n + 1);
+      expect(find.text('Pagar en línea'), findsNothing);
     });
 
     testWidgets('si al tocar Pagar ya hay un pago abierto, se va a ese', (
@@ -503,6 +533,34 @@ void main() {
       expect(find.textContaining('ene 2027'), findsWidgets);
       expect(find.text(r'$506.00'), findsOneWidget);
       expect(puedeGenerar(tester), isTrue);
+    });
+
+    testWidgets('si se vuelve a la app mientras se crea y falla, la cuenta se '
+        'pide otra vez', (tester) async {
+      final api = _Api()
+        ..alCrear = Completer()
+        ..fallanCreaciones = true;
+      await irAPagar(tester, api);
+      await tester.ensureVisible(find.text(_generar));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_generar));
+      await tester.pump();
+      alFondo(tester);
+      await tester.pump(const Duration(hours: 5));
+      api.cargoServicioCentavos = 900;
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      api.alCalcular = Completer();
+      api.alCrear!.complete();
+      await tester.pumpAndSettle();
+      expect(puedeGenerar(tester), isFalse);
+      api.alCalcular!.complete();
+      api.alCalcular = null;
+      await tester.pumpAndSettle();
+      expect(find.text(r'$2,009.00'), findsOneWidget);
+      expect(puedeGenerar(tester), isTrue);
+      // Y se sigue viendo por qué no se generó.
+      expect(find.text('No pudimos generar tu referencia.'), findsOneWidget);
     });
 
     testWidgets('con una respuesta definitiva la llave se renueva', (
@@ -1320,6 +1378,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(habilitado(tester, boton), isTrue);
       expect(api.veces('pago'), n, reason: 'El pago 1 ya se resolvió.');
+    });
+
+    testWidgets('si se vuelve mientras se genera y falla, la cuenta se pide '
+        'otra vez', (tester) async {
+      final api = await pagarElPrimero(tester);
+      api
+        ..alCrear = Completer()
+        ..fallanCreaciones = true;
+      await tester.ensureVisible(find.text(boton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(boton));
+      await tester.pump();
+      alFondo(tester);
+      await tester.pump(const Duration(hours: 5));
+      api.cargoServicioCentavos = 900;
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      api.alCalcular = Completer();
+      api.alCrear!.complete();
+      await tester.pumpAndSettle();
+      expect(habilitado(tester, boton), isFalse);
+      api.alCalcular!.complete();
+      api.alCalcular = null;
+      await tester.pumpAndSettle();
+      expect(find.textContaining(r'= $1,509.00'), findsOneWidget);
+      expect(habilitado(tester, boton), isTrue);
+      expect(find.text('No pudimos generar tu referencia.'), findsOneWidget);
     });
 
     testWidgets('si se pierde la respuesta, encuentra el segundo pago', (

@@ -70,24 +70,23 @@ class _PagarPantallaState extends State<PagarPantalla>
   @override
   void initState() {
     super.initState();
-    datos.addListener(_recargar);
-    _recargar();
+    datos.addListener(recargar);
+    pedirCuenta();
   }
 
   @override
   void dispose() {
-    datos.removeListener(_recargar);
+    datos.removeListener(recargar);
     super.dispose();
   }
 
   @override
-  void alVolver() => _recargar();
+  void alVolver() => recargar();
 
-  void _recargar() {
-    // Al generar, quien crea la referencia decide a dónde se va.
-    if (saliendo || creando) return;
+  @override
+  void pedirCuenta({bool conAviso = false}) {
     _sinAnual = null;
-    _calcular();
+    _calcular(conAviso: conAviso);
     _pedirTags();
   }
 
@@ -100,12 +99,12 @@ class _PagarPantallaState extends State<PagarPantalla>
     }
   }
 
-  Future<void> _calcular() async {
+  Future<void> _calcular({bool conAviso = false}) async {
     final mio = ++_turno;
     setState(() {
       _calculando = true;
       _error = null;
-      aviso = null;
+      if (!conAviso) aviso = null;
     });
     APagar? llego;
     ErrorApi? fallo;

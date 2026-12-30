@@ -118,6 +118,62 @@ void main() {
       ClienteFalso.contrasenaMaria,
     );
 
+    group('se cierra la app sin saber si la cuenta se eliminó', () {
+      setUp(() async {
+        await s.entrar(await maria());
+        api.sinConexion = true;
+        await expectLater(
+          s.eliminarCuenta(ClienteFalso.contrasenaMaria),
+          throwsA(isA<ErrorApi>()),
+        );
+        expect(almacen.duda, isTrue);
+        // Se abre otra vez, con lo que quedó en el teléfono.
+        s = Sesion(api: api, almacen: almacen);
+      });
+
+      test('si se eliminó, al abrir no dice que venció', () async {
+        // Primero sin red: la duda sigue.
+        await s.iniciar();
+        expect(s.estado, EstadoSesion.errorArranque);
+        expect(almacen.duda, isTrue);
+        api
+          ..sinConexion = false
+          ..fallas['yo'] = _error401('NO_AUTENTICADO');
+        await s.iniciar();
+        expect(s.estado, EstadoSesion.sinSesion);
+        expect(s.fin, FinDeSesion.salida);
+        expect(almacen.token, isNull);
+        expect(almacen.celular, isNull);
+        expect(almacen.duda, isFalse);
+      });
+
+      test('si la cuenta sigue, la duda se quita y después sí vence', () async {
+        api.sinConexion = false;
+        await s.iniciar();
+        expect(s.estado, EstadoSesion.activa);
+        expect(almacen.duda, isFalse);
+        s = Sesion(api: api, almacen: almacen);
+        api.fallas['yo'] = _error401('NO_AUTENTICADO');
+        await s.iniciar();
+        expect(s.fin, FinDeSesion.vencida);
+      });
+
+      test('una marca sin token no pasa a la próxima sesión', () async {
+        api.sinConexion = false;
+        almacen.token = null;
+        await s.iniciar();
+        expect(almacen.duda, isFalse);
+      });
+
+      test('entrar de nuevo la quita', () async {
+        await s.iniciar();
+        api.sinConexion = false;
+        await s.entrar(await maria());
+        expect(almacen.duda, isFalse);
+        expect(s.eliminacionIncierta, isFalse);
+      });
+    });
+
     test('entrar sin titular activo pide elegir', () async {
       api.dosTitulares = true;
       await s.entrar(await maria());
@@ -541,6 +597,15 @@ class _AlmacenRoto implements Almacen {
 
   @override
   Future<void> borrarCelular() async => throw Exception('sin acceso');
+
+  @override
+  Future<bool> leerDuda() async => throw Exception('sin acceso');
+
+  @override
+  Future<void> guardarDuda() async => throw Exception('sin acceso');
+
+  @override
+  Future<void> borrarDuda() async => throw Exception('sin acceso');
 }
 
 class _AlmacenSinBorrar extends AlmacenMemoria {

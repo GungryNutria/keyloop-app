@@ -13,6 +13,11 @@ abstract class Almacen {
   Future<String?> leerCelular();
   Future<void> guardarCelular(String celular);
   Future<void> borrarCelular();
+
+  /// Si quedó la duda de una cuenta eliminada ([Sesion.eliminacionIncierta]).
+  Future<bool> leerDuda();
+  Future<void> guardarDuda();
+  Future<void> borrarDuda();
 }
 
 /// Keystore (Android) / Keychain (iOS) vía `flutter_secure_storage`.
@@ -29,6 +34,7 @@ class AlmacenSeguro implements Almacen {
   final FlutterSecureStorage _almacen;
   static const _clave = 'keyloop_token';
   static const _claveCelular = 'keyloop_celular';
+  static const _claveDuda = 'keyloop_eliminacion_incierta';
 
   @override
   Future<String?> leer() => _almacen.read(key: _clave);
@@ -49,6 +55,15 @@ class AlmacenSeguro implements Almacen {
 
   @override
   Future<void> borrarCelular() => _almacen.delete(key: _claveCelular);
+
+  @override
+  Future<bool> leerDuda() async => await _almacen.read(key: _claveDuda) != null;
+
+  @override
+  Future<void> guardarDuda() => _almacen.write(key: _claveDuda, value: '1');
+
+  @override
+  Future<void> borrarDuda() => _almacen.delete(key: _claveDuda);
 }
 
 /// Para pruebas: todo vive en memoria.
@@ -56,6 +71,7 @@ class AlmacenMemoria implements Almacen {
   AlmacenMemoria([this.token]);
   String? token;
   String? celular;
+  bool duda = false;
 
   @override
   Future<String?> leer() async => token;
@@ -74,6 +90,15 @@ class AlmacenMemoria implements Almacen {
 
   @override
   Future<void> borrarCelular() async => celular = null;
+
+  @override
+  Future<bool> leerDuda() async => duda;
+
+  @override
+  Future<void> guardarDuda() async => duda = true;
+
+  @override
+  Future<void> borrarDuda() async => duda = false;
 }
 
 enum EstadoSesion {
@@ -130,7 +155,7 @@ class Sesion extends ChangeNotifier {
   ErrorApi? titularSinConfirmar;
 
   /// Se pidió eliminar la cuenta y no se sabe si se eliminó: un 401 ya no es una sesión
-  /// vencida, es que la cuenta no existe.
+  /// vencida, es que la cuenta no existe. También se guarda, por si se cierra la app.
   bool eliminacionIncierta = false;
 
   /// Con el que se entró la última vez en este teléfono; vacío si no hay.
@@ -157,15 +182,26 @@ class Sesion extends ChangeNotifier {
       _avisarFallo('leer', e);
       token = null;
     }
+    try {
+      eliminacionIncierta = await almacen.leerDuda();
+    } catch (e) {
+      _avisarFallo('leer la duda', e);
+    }
     if (token == null) {
+      // Pudo quedar sola si la app se cerró al salir: no es de la próxima sesión.
+      await _quitarDuda();
       estado = EstadoSesion.sinSesion;
       notifyListeners();
       return;
     }
+    // El 401 también llega por [expulsar], que la quita.
+    final duda = eliminacionIncierta;
     try {
       _aplicar(await api.yo());
+      await _quitarDuda();
     } on ErrorApi catch (e) {
       if (e.estado == 401) {
+        if (duda) return cuentaEliminada();
         await _olvidar(_finPor(e));
       } else {
         errorArranque = e;
@@ -190,8 +226,8 @@ class Sesion extends ChangeNotifier {
     } catch (e) {
       _avisarFallo('guardar el celular', e);
     }
+    await _quitarDuda();
     fin = FinDeSesion.ninguno;
-    eliminacionIncierta = false;
     _aplicar(r.yo);
     notifyListeners();
   }
@@ -224,6 +260,8 @@ class Sesion extends ChangeNotifier {
   Future<void> _actualizar(Future<Yo> Function() pedir) async {
     final antes = token;
     final nuevo = await pedir();
+    if (token != antes) return;
+    await _quitarDuda();
     if (token != antes) return;
     _aplicar(nuevo);
     notifyListeners();
@@ -273,14 +311,30 @@ class Sesion extends ChangeNotifier {
   Future<bool> _seElimino(String? antes) async {
     eliminacionIncierta = true;
     try {
+      await almacen.guardarDuda();
+    } catch (e) {
+      _avisarFallo('guardar la duda', e);
+    }
+    try {
       await api.yo();
-      eliminacionIncierta = false;
+      await _quitarDuda();
       return false;
     } on ErrorApi catch (e) {
       if (token != antes || e.noAutorizado) return true;
       // Si la app se cierra antes de saberlo, que no quede el celular.
       await _borrarCelular();
       return false;
+    }
+  }
+
+  /// La API contestó con la cuenta, o ya no hay sesión de la que dudar.
+  Future<void> _quitarDuda() async {
+    if (!eliminacionIncierta) return;
+    eliminacionIncierta = false;
+    try {
+      await almacen.borrarDuda();
+    } catch (e) {
+      _avisarFallo('borrar la duda', e);
     }
   }
 
@@ -334,10 +388,11 @@ class Sesion extends ChangeNotifier {
     token = null;
     yo = null;
     titularSinConfirmar = null;
-    eliminacionIncierta = false;
     fin = motivo;
     estado = EstadoSesion.sinSesion;
+    // La duda, después del token: sola no dice nada, y sin ella el token "vence".
     await _borrarGuardado();
+    await _quitarDuda();
   }
 
   Future<void> _borrarGuardado() async {

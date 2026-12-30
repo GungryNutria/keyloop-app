@@ -41,6 +41,24 @@ mixin GeneraReferencia<T extends StatefulWidget> on State<T> {
   bool _saliendo = false;
   bool get saliendo => _saliendo;
 
+  /// Se volvió a la app o cambió algo mientras se creaba el pago: si falla, la cuenta
+  /// que se ve ya no vale.
+  bool _faltaRecargar = false;
+
+  /// Pide la cuenta otra vez; mientras llega no se puede generar. Con [conAviso] se
+  /// sigue viendo por qué no se generó.
+  void pedirCuenta({bool conAviso = false});
+
+  void recargar() {
+    // Al generar, quien crea la referencia decide a dónde se va.
+    if (_saliendo) return;
+    if (creando) {
+      _faltaRecargar = true;
+      return;
+    }
+    pedirCuenta();
+  }
+
   /// Para bloquear la salida de la pantalla mientras se crea.
   void alOcuparse({required bool ocupado}) {}
 
@@ -69,6 +87,7 @@ mixin GeneraReferencia<T extends StatefulWidget> on State<T> {
       _llave = (cuerpo: cuerpo, llave: nuevaLlave());
     }
     aviso = null;
+    _faltaRecargar = false;
     _ocupar(true);
 
     _Creado? creado;
@@ -141,6 +160,10 @@ mixin GeneraReferencia<T extends StatefulWidget> on State<T> {
     if (e.codigo == 'TERMINOS_DESACTUALIZADOS') {
       sesion.pedir(Compuerta.aceptarTerminos);
     }
-    if (e.codigo == 'NADA_QUE_PAGAR') datos.invalidar();
+    if (e.codigo == 'NADA_QUE_PAGAR') {
+      datos.invalidar();
+    } else if (_faltaRecargar) {
+      pedirCuenta(conAviso: true);
+    }
   }
 }
