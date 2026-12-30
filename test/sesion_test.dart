@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -24,6 +25,20 @@ Future<void> entrarComoMaria(
 }
 
 void main() {
+  test('el almacén seguro guarda y quita la duda sin tocar lo demás', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    FlutterSecureStorage.setMockInitialValues({});
+    final a = AlmacenSeguro();
+    expect(await a.leerDuda(), isFalse);
+    await a.guardar('t');
+    await a.guardarDuda();
+    expect(await a.leerDuda(), isTrue);
+    expect(await a.leer(), 't');
+    await a.borrarDuda();
+    expect(await a.leerDuda(), isFalse);
+    expect(await a.leer(), 't');
+  });
+
   usarFuentesReales();
 
   testWidgets(
