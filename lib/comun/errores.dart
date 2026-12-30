@@ -2,8 +2,7 @@ import '../api/modelos.dart';
 
 const mensajeSinConexion =
     'No hay conexión. Revisa tu internet e intenta de nuevo.';
-const mensajeNoRegistrado =
-    'Este correo no está registrado. Acércate a la caja para darlo de alta.';
+const mensajeNoRegistrado = 'Tu celular no está registrado. Pídelo en la caja.';
 const mensajeContrasenaIncorrecta = 'La contraseña no es correcta.';
 
 /// "45 segundos", "1 minuto", "3 minutos".

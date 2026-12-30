@@ -58,7 +58,7 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Se borrará tu acceso a la app: tu correo y tu contraseña. '
+            'Se borrará tu acceso a la app: tu celular y tu contraseña. '
             'Tus TAGs y tus datos siguen en la caja y no se borran.',
             style: Estilos.cuerpo,
           ),

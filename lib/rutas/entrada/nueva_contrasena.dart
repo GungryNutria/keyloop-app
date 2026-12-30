@@ -54,7 +54,7 @@ class _NuevaContrasenaPantallaState extends State<NuevaContrasenaPantalla> {
     });
     try {
       final r = await widget.api.fijarContrasena(
-        correo: widget.entrada.correo,
+        celular: widget.entrada.celular,
         proposito: widget.entrada.proposito,
         verificacion: widget.entrada.verificacion!,
         contrasena: _ctrl.text,
@@ -81,7 +81,9 @@ class _NuevaContrasenaPantallaState extends State<NuevaContrasenaPantalla> {
           _ =>
             _verificacionVencida
                 ? 'La verificación venció. Pide un código nuevo.'
-                : mensajeDeError(e),
+                // Al activar, la API exige el aviso y los términos aceptados; mientras no
+                // haya dónde aceptarlos, se dice lo que falta y no se crea la cuenta.
+                : e.mensajeDe('avisoPrivacidad') ?? mensajeDeError(e),
         };
       });
     }

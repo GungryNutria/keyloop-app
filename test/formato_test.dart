@@ -29,4 +29,41 @@ void main() {
     expect(fechaDeApi('basura'), 'basura');
     expect(mesDeApi('basura'), 'basura');
   });
+
+  test('normaliza el celular con separadores y lada 52, +52 o 521', () {
+    for (final t in [
+      '55 1234 5678',
+      '(55) 1234-5678',
+      '+52 55 1234 5678',
+      '5215512345678',
+    ]) {
+      expect(normalizarCelular(t), '5512345678', reason: t);
+    }
+    for (final t in ['551234567', '55123456789', '55 1234 567a', '']) {
+      expect(normalizarCelular(t), isNull, reason: t);
+    }
+  });
+
+  test('el celular se escribe en grupos 2-4-4; el enmascarado, igual', () {
+    expect(formatoCelular('5512345678'), '55 1234 5678');
+    expect(formatoCelular('••• ••• 5678'), '••• ••• 5678');
+  });
+
+  test('meses de un concepto: uno, varios del mismo año o un rango', () {
+    for (final (desde, hasta, texto) in [
+      ('2026-12', '2026-12', 'dic 2026'),
+      ('2026-11', '2026-12', 'nov y dic 2026'),
+      ('2026-10', '2026-12', 'oct, nov y dic 2026'),
+      ('2026-03', '2026-12', 'mar–dic 2026 (10 meses)'),
+      ('2026-12', '2027-01', 'dic 2026–ene 2027 (2 meses)'),
+    ]) {
+      expect(mesesDelConcepto(desde, hasta), texto);
+    }
+  });
+
+  test('el último día de pago va sin año', () {
+    expect(diaDeApi('2026-12-25'), '25 dic');
+    expect(diaDeApi('2027-01-05'), '5 ene');
+    expect(diaDeApi('2026-12'), '2026-12');
+  });
 }

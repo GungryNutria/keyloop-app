@@ -33,14 +33,14 @@ void main() {
 
   for (final (ancho, alto) in [(360.0, 640.0), (430.0, 932.0)]) {
     testWidgets(
-      'AC-UX-R8: Ana ve 2 TAGs con frases y "Te faltan 3 datos" sin desplazarse en ${ancho.toInt()} × ${alto.toInt()}',
+      'AC-UX-R8: Ana ve 2 TAGs con frases y "Te faltan 2 datos" sin desplazarse en ${ancho.toInt()} × ${alto.toInt()}',
       (tester) async {
         await abrirApp(tester, ancho: ancho, alto: alto);
         await entrarComoAna(tester);
 
         expect(find.text('Demo Norte'), findsOneWidget);
         expect(find.text('Hola, Ana'), findsOneWidget);
-        expect(find.text('Te faltan 3 datos'), findsOneWidget);
+        expect(find.text('Te faltan 2 datos'), findsOneWidget);
         for (final texto in [
           '10000003',
           'Por vencer',
@@ -119,7 +119,7 @@ void main() {
   ) async {
     final api = ClienteFalso(demora: const Duration(milliseconds: 100));
     await abrirApp(tester, api: api);
-    await escribirCorreo(tester, ClienteFalso.correoMaria);
+    await escribirCelular(tester, ClienteFalso.celularMaria);
     await tocar(tester, 'Continuar');
     await tester.enterText(
       find.byType(TextField),

@@ -1,0 +1,45 @@
+# AGENTS.md
+
+## Purpose
+App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Consume `/api/v1/residente/*` de `keyloop-api` y busca paridad con `src/residente` de `keyloop-web`.
+
+## Repo map
+- `lib/api/` — modelos escritos a mano, `ClienteHttp` y `ClienteFalso` (los dos implementan `ApiResidente`)
+- `lib/sesion/` — token, estado de la sesión y compuertas de la API
+- `lib/comun/` — piezas compartidas, formatos y textos
+- `lib/tema/` — tokens y tema Material 3
+- `lib/rutas/` — router y pantallas
+- `test/` — unitarias y de widgets; `ayudas.dart` abre la app con el cliente falso
+
+## Commands
+- Dependencias: `flutter pub get`
+- Test (targeted): `flutter test test/cliente_test.dart`
+- Test (full): `flutter test`
+- Build iPhone: `flutter build ios --simulator --debug`
+- Build Android: `flutter build apk --debug`
+
+## Required checks
+| Check | CI job | Local command | Owner |
+|---|---|---|---|
+| formato | `flutter` | `dart format --output=none --set-exit-if-changed .` | specialist |
+| análisis | `flutter` | `flutter analyze` | specialist |
+| pruebas | `flutter` | `flutter test` | specialist |
+| compila en iPhone | n/a (solo en una Mac) | `flutter build ios --simulator --debug` | specialist |
+| compila en Android | n/a | `flutter build apk --debug` | Tester |
+
+## Conventions
+- Código, comentarios y textos en español. Los widgets se importan de `package:material_ui/material_ui.dart`, no de `package:flutter/material.dart`.
+- Estado con `ChangeNotifier`; sin librería de estado ni generación de código.
+- Todo error de la API llega a las pantallas como `ErrorApi`. Una ruta nueva se agrega en `ApiResidente`, `ClienteHttp` y `ClienteFalso`, con una prueba que verifica método, ruta y cuerpo.
+- Los montos salen de la API, en centavos; la app no calcula importes.
+- El token nunca va a logs ni a mensajes de error. Pruebas y capturas solo con datos ficticios.
+
+## Gotchas
+- La API rechaza con 400 cualquier campo que su DTO no declare → Do instead: revisa el DTO antes de agregar un campo (pagar manda los términos sin `sha256`; aceptarlos, con `sha256`).
+- El aviso y los términos cambian sin publicar la app → Do instead: pídelos con `documentos()` y acepta esa misma versión; no los copies aquí.
+- MOROSO se muestra "Al corriente" y SUSPENDER, "Moroso" → Do instead: usa `lib/comun/textos.dart`, que copia las palabras del portal.
+- La app no arranca contra producción (`config.dart`) → Do instead: usa desarrollo, una API local o `--dart-define=USAR_FALSO=true`.
+- Xcode puede escribir tu equipo de firma en `project.pbxproj` → Do instead: descarta ese cambio antes del commit.
+
+## Review
+- Contrato igual al de la API, token fuera de logs, texto al 200 % y 360 px sin desbordes, controles con etiqueta.

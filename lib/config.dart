@@ -27,7 +27,9 @@ class Config {
         !(uri.scheme == 'http' || uri.scheme == 'https')) {
       throw ConfigInvalida('API_URL no es una URL válida: "$url".');
     }
-    if (uri.host.toLowerCase() == hostProduccion) {
+    // Un punto final (o `%2E`, que Uri ya decodifica) nombra el mismo servidor.
+    final host = uri.host.toLowerCase().replaceFirst(RegExp(r'\.+$'), '');
+    if (host == hostProduccion) {
       throw const ConfigInvalida(
         'API_URL apunta a producción. La prueba de concepto solo corre contra dev '
         '($urlDev).',

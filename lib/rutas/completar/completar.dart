@@ -38,7 +38,8 @@ class _CompletarPantallaState extends State<CompletarPantalla> {
   bool get _esTenencia => _campo == CampoFaltante.tenencia;
 
   String get _titulo => switch (_campo) {
-    CampoFaltante.celular => 'Celular',
+    CampoFaltante.celular =>
+      'Celular', // lo captura la caja: el router no llega aquí
     CampoFaltante.tenencia => 'Tenencia',
     CampoFaltante.placas => 'Placas',
     CampoFaltante.marcaModelo => 'Marca y modelo',
@@ -93,9 +94,9 @@ class _CompletarPantallaState extends State<CompletarPantalla> {
     try {
       switch (_campo) {
         case CampoFaltante.celular:
-          await api.completarPerfil(celular: texto);
+          return;
         case CampoFaltante.tenencia:
-          await api.completarPerfil(tenencia: _tenencia);
+          await api.completarPerfil(tenencia: _tenencia!);
         case CampoFaltante.placas:
           await api.completarVehiculo(
             widget.vehiculoId!,
@@ -202,9 +203,7 @@ class _CompletarPantallaState extends State<CompletarPantalla> {
                 error: _error,
                 autofocus: true,
                 enabled: !_guardando,
-                teclado: _campo == CampoFaltante.celular
-                    ? TextInputType.phone
-                    : TextInputType.text,
+                teclado: TextInputType.text,
                 accion: TextInputAction.done,
                 capitalizacion: _campo == CampoFaltante.placas
                     ? TextCapitalization.characters

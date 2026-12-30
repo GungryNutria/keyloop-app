@@ -6,6 +6,7 @@ import '../../api/modelos.dart';
 import '../../comun/carga.dart';
 import '../../comun/errores.dart';
 import '../../comun/falta_dato.dart';
+import '../../comun/formato.dart';
 import '../../config.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
@@ -34,19 +35,19 @@ class PerfilPantalla extends StatefulWidget {
 class _PerfilPantallaState extends State<PerfilPantalla> {
   bool _enviandoCodigo = false;
 
-  /// FX-R4 sin pedir el correo: manda el código y reutiliza código y contraseña nueva.
+  /// FX-R4 sin pedir el celular: manda el código y reutiliza código y contraseña nueva.
   Future<void> _cambiarContrasena() async {
     if (_enviandoCodigo) return;
-    final correo = widget.sesion.yo?.correo;
-    if (correo == null) return;
+    final celular = widget.sesion.yo?.celular;
+    if (celular == null) return;
     setState(() => _enviandoCodigo = true);
     final e = widget.entrada
-      ..correo = correo
+      ..celular = celular
       ..proposito = Proposito.recuperar
       ..cambiandoContrasena = true;
     try {
       e.guardarCodigo(
-        await widget.datos.api.pedirCodigo(correo, Proposito.recuperar),
+        await widget.datos.api.pedirCodigo(celular, Proposito.recuperar),
       );
       if (!mounted) return;
       setState(() => _enviandoCodigo = false);
@@ -66,8 +67,7 @@ class _PerfilPantallaState extends State<PerfilPantalla> {
       builder: (_) => DialogoEliminarCuenta(api: widget.datos.api),
     );
     if (borrada == true) {
-      // La cuenta ya no existe: se limpia la sesión local sin llamar a cerrar sesión.
-      widget.sesion.expulsar();
+      await widget.sesion.cuentaEliminada();
     }
   }
 
@@ -160,12 +160,13 @@ class _Datos extends StatelessWidget {
           children: [
             FilaDato(etiqueta: 'Nombre', valor: perfil.nombre),
             divisor,
-            FilaDato(etiqueta: 'Correo', valor: perfil.correo),
+            FilaDato(etiqueta: 'Correo', valor: perfil.correo ?? '—'),
             divisor,
             FilaDato(
               etiqueta: 'Celular',
-              valor: perfil.celular,
-              alCompletar: () => context.push('/completar/celular'),
+              valor: perfil.celular == null
+                  ? '—'
+                  : formatoCelular(perfil.celular!),
             ),
             divisor,
             FilaDato(

@@ -1,13 +1,17 @@
 import '../../api/modelos.dart';
 
-/// Datos que viajan entre las pantallas de entrada (correo, contraseña, código,
+/// Datos que viajan entre las pantallas de entrada (celular, contraseña, código,
 /// contraseña nueva). Viven solo en memoria y se borran al entrar.
 class Entrada {
-  String correo = '';
+  /// 10 dígitos, ya normalizado.
+  String celular = '';
   Proposito proposito = Proposito.activar;
-  String? correoEnmascarado;
+  String? celularEnmascarado;
   int reenviarEnSegundos = 60;
   int venceEnSegundos = 600;
+
+  /// La API no manda códigos: quien olvidó su contraseña la restablece en la caja.
+  bool recuperaEnCaja = false;
 
   /// Prueba de que el código se validó; sin ella no se puede fijar contraseña (AC-UX-R1).
   String? verificacion;
@@ -16,16 +20,17 @@ class Entrada {
   bool cambiandoContrasena = false;
 
   void guardarCodigo(RespuestaCodigo r) {
-    correoEnmascarado = r.correoEnmascarado;
+    celularEnmascarado = r.celularEnmascarado;
     reenviarEnSegundos = r.reenviarEnSegundos;
     venceEnSegundos = r.venceEnSegundos;
     verificacion = null;
   }
 
   void limpiar() {
-    correo = '';
+    celular = '';
+    recuperaEnCaja = false;
     proposito = Proposito.activar;
-    correoEnmascarado = null;
+    celularEnmascarado = null;
     verificacion = null;
     cambiandoContrasena = false;
   }

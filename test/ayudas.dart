@@ -81,8 +81,8 @@ Future<void> cerrarApp(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
 }
 
-Future<void> escribirCorreo(WidgetTester tester, String correo) async {
-  await tester.enterText(find.byType(TextField), correo);
+Future<void> escribirCelular(WidgetTester tester, String celular) async {
+  await tester.enterText(find.byType(TextField), celular);
   await tester.pump();
 }
 
@@ -101,20 +101,18 @@ Future<void> tocarConScroll(WidgetTester tester, String texto) async {
 
 /// María entra con contraseña: llega a Mis TAGs.
 Future<void> entrarComoMaria(WidgetTester tester) async {
-  await escribirCorreo(tester, ClienteFalso.correoMaria);
+  await escribirCelular(tester, ClienteFalso.celularMaria);
   await tocar(tester, 'Continuar');
   await tester.enterText(find.byType(TextField), ClienteFalso.contrasenaMaria);
   await tester.pump();
   await tocar(tester, 'Entrar');
 }
 
-/// Ana activa su cuenta con el código y crea su contraseña: llega a Mis TAGs.
+/// Ana, a la que le faltan datos, entra con contraseña: llega a Mis TAGs.
 Future<void> entrarComoAna(WidgetTester tester) async {
-  await escribirCorreo(tester, ClienteFalso.correoAna);
+  await escribirCelular(tester, ClienteFalso.celularAna);
   await tocar(tester, 'Continuar');
-  await tester.enterText(find.byType(TextField), ClienteFalso.codigoCorrecto);
-  await tester.pumpAndSettle();
-  await tester.enterText(find.byType(TextField), 'Nueva1234');
+  await tester.enterText(find.byType(TextField), ClienteFalso.contrasenaAna);
   await tester.pump();
-  await tocar(tester, 'Crear contraseña y entrar');
+  await tocar(tester, 'Entrar');
 }

@@ -7,24 +7,25 @@ import '../../api/modelos.dart';
 import '../../comun/campo.dart';
 import '../../comun/errores.dart';
 import '../../comun/pantalla_entrada.dart';
-import '../../comun/validadores.dart';
+import '../../comun/formato.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
 import 'entrada.dart';
 
-/// FX-R1: el correo decide el camino. Un correo con contraseña va a Contraseña,
-/// uno sin contraseña va a Código, y uno que no existe se explica aquí mismo.
-class CorreoPantalla extends StatefulWidget {
-  const CorreoPantalla({super.key, required this.api, required this.entrada});
+/// El celular decide el camino: con contraseña va a Contraseña, la primera vez va a
+/// Código, y uno que no existe se explica aquí mismo. Crear la cuenta sin código
+/// ([Siguiente.crear]) todavía no tiene pantalla en la app.
+class CelularPantalla extends StatefulWidget {
+  const CelularPantalla({super.key, required this.api, required this.entrada});
   final ApiResidente api;
   final Entrada entrada;
 
   @override
-  State<CorreoPantalla> createState() => _CorreoPantallaState();
+  State<CelularPantalla> createState() => _CelularPantallaState();
 }
 
-class _CorreoPantallaState extends State<CorreoPantalla> {
-  late final _ctrl = TextEditingController(text: widget.entrada.correo);
+class _CelularPantallaState extends State<CelularPantalla> {
+  late final _ctrl = TextEditingController(text: widget.entrada.celular);
   final _foco = FocusNode();
   String? _error;
   bool _noRegistrado = false;
@@ -38,7 +39,7 @@ class _CorreoPantallaState extends State<CorreoPantalla> {
   }
 
   void _alEditar(String _) {
-    // Editar el correo quita el aviso y el botón vuelve a ser Continuar.
+    // Editar el celular quita el aviso y el botón vuelve a ser Continuar.
     if (_error != null || _noRegistrado) {
       setState(() {
         _error = null;
@@ -54,12 +55,9 @@ class _CorreoPantallaState extends State<CorreoPantalla> {
   }
 
   Future<void> _continuar() async {
-    final correo = _ctrl.text.trim();
-    if (!correoValido(correo)) {
-      setState(
-        () => _error =
-            'Escribe un correo válido, por ejemplo nombre@dominio.com.',
-      );
+    final celular = normalizarCelular(_ctrl.text);
+    if (celular == null) {
+      setState(() => _error = 'Escribe tu celular a 10 dígitos.');
       return;
     }
     setState(() {
@@ -67,10 +65,11 @@ class _CorreoPantallaState extends State<CorreoPantalla> {
       _error = null;
     });
     try {
-      final r = await widget.api.correo(correo);
+      final r = await widget.api.consultarCelular(celular);
       if (!mounted) return;
       final e = widget.entrada
-        ..correo = correo
+        ..celular = celular
+        ..recuperaEnCaja = r.recuperaEnCaja
         ..verificacion = null;
       switch (r.siguiente) {
         case Siguiente.contrasena:
@@ -78,11 +77,16 @@ class _CorreoPantallaState extends State<CorreoPantalla> {
           context.push('/contrasena');
         case Siguiente.codigo:
           e.proposito = Proposito.activar;
-          e.correoEnmascarado = r.correoEnmascarado;
+          e.celularEnmascarado = r.celularEnmascarado;
           e.reenviarEnSegundos = r.reenviarEnSegundos ?? 60;
           e.venceEnSegundos = r.venceEnSegundos ?? 600;
           setState(() => _cargando = false);
           context.push('/codigo');
+        case Siguiente.crear:
+          setState(() {
+            _cargando = false;
+            _error = 'Crea tu cuenta en el portal web y después entra aquí.';
+          });
         case Siguiente.noRegistrado:
           setState(() {
             _cargando = false;
@@ -94,7 +98,7 @@ class _CorreoPantallaState extends State<CorreoPantalla> {
       setState(() {
         _cargando = false;
         _error = e.estado == 400
-            ? e.mensajeDe('correo') ?? e.mensaje
+            ? e.mensajeDe('celular') ?? e.mensaje
             : mensajeDeError(e);
       });
     }
@@ -110,12 +114,12 @@ class _CorreoPantallaState extends State<CorreoPantalla> {
         Text('Tu acceso a la privada', style: Estilos.apoyo),
         const SizedBox(height: Tk.xl),
         Campo(
-          etiqueta: 'Correo',
+          etiqueta: 'Celular',
           controlador: _ctrl,
           foco: _foco,
           error: _error,
-          teclado: TextInputType.emailAddress,
-          autofill: const [AutofillHints.email],
+          teclado: TextInputType.phone,
+          autofill: const [AutofillHints.telephoneNumberNational],
           accion: TextInputAction.done,
           alCambiar: _alEditar,
           alEnviar: (_) => _cargando || _noRegistrado ? null : _continuar(),
@@ -143,7 +147,7 @@ class _CorreoPantallaState extends State<CorreoPantalla> {
           const SizedBox(height: Tk.md),
           FilledButton(
             onPressed: _usarOtro,
-            child: const Text('Usar otro correo'),
+            child: const Text('Usar otro celular'),
           ),
         ] else
           FilledButton(

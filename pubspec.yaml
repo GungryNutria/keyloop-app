@@ -1,5 +1,5 @@
 name: keyloop_app
-description: "Keyloop: app movil de residentes (prueba de concepto, spec 002)."
+description: "Keyloop: app movil de residentes para iPhone y Android."
 publish_to: 'none'
 
 version: 0.1.0+1

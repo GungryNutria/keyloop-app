@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:keyloop_app/api/cliente_falso.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,28 +15,16 @@ void main() {
   usarFuentesReales();
 
   testWidgets(
-    'AC-UX-R10: Completar baja de 3 datos a 0 y anuncia cada guardado',
+    'AC-UX-R10: Completar baja de 2 datos a 0 y anuncia cada guardado',
     (tester) async {
       final semantica = tester.ensureSemantics();
       await abrirApp(tester);
       await entrarComoAna(tester);
-      expect(find.text('Te faltan 3 datos'), findsOneWidget);
-
-      // 1. Celular, desde el aviso de Mis TAGs.
-      await tocar(tester, 'Completar');
-      expect(find.text('Celular'), findsWidgets);
-      await tester.enterText(find.byType(TextField), '871 123 4567');
-      await tester.pump();
-      await tocar(tester, 'Guardar');
-      expect(find.text('Celular guardado'), findsOneWidget);
-      // El SnackBar de M3 es un aviso en vivo (liveRegion): el lector lo anuncia (AC-UX-R12).
-      expect(find.byType(SnackBar), findsOneWidget);
-      await esperarQueSeVaya(tester);
       expect(find.text('Te faltan 2 datos'), findsOneWidget);
 
-      // 2. Tenencia, desde el Perfil.
+      // 1. Tenencia, desde el Perfil. El celular se ve, pero no se completa ahí.
       await tocar(tester, 'Perfil');
-      expect(find.text('871 123 4567'), findsOneWidget);
+      expect(find.text('00 0000 0002'), findsOneWidget);
       await tocar(tester, 'Completar');
       expect(find.text('Elige una opción.'), findsOneWidget);
       await tocar(tester, 'Guardar'); // sin elegir
@@ -46,7 +35,7 @@ void main() {
       await esperarQueSeVaya(tester);
       expect(find.text('Inquilino'), findsOneWidget);
 
-      // 3. Placas, desde Vehículos.
+      // 2. Placas, desde Vehículos.
       await tocar(tester, 'Vehículos');
       await tocar(tester, 'Completar');
       expect(find.text('Sedán Demo · TAG 10000003'), findsOneWidget);
@@ -72,8 +61,7 @@ void main() {
     await abrirApp(tester, api: api);
     await entrarComoAna(tester);
     await tocar(tester, 'Completar');
-    await tester.enterText(find.byType(TextField), '871 000 0000');
-    await tester.pump();
+    await tocar(tester, 'Inquilino');
     api.datoYaCapturado = true;
     await tocar(tester, 'Guardar');
 
@@ -83,9 +71,21 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Celular guardado'), findsNothing);
+    expect(find.text('Tenencia guardada'), findsNothing);
     // Sigue en Completar y se puede volver.
     expect(find.text('Guardar'), findsOneWidget);
+  });
+
+  testWidgets('el celular no se completa en la app: su ruta lleva a Mis TAGs', (
+    tester,
+  ) async {
+    await abrirApp(tester);
+    await entrarComoAna(tester);
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .go('/completar/celular');
+    await tester.pumpAndSettle();
+    expect(find.text('Guardar'), findsNothing);
+    expect(find.text('Hola, Ana'), findsOneWidget);
   });
 
   testWidgets('sin conexión al guardar dice qué pasó y deja reintentar', (
@@ -95,8 +95,7 @@ void main() {
     await abrirApp(tester, api: api);
     await entrarComoAna(tester);
     await tocar(tester, 'Completar');
-    await tester.enterText(find.byType(TextField), '871 000 0000');
-    await tester.pump();
+    await tocar(tester, 'Inquilino');
     api.sinConexion = true;
     await tocar(tester, 'Guardar');
     expect(
@@ -105,7 +104,7 @@ void main() {
     );
     api.sinConexion = false;
     await tocar(tester, 'Guardar');
-    expect(find.text('Celular guardado'), findsOneWidget);
+    expect(find.text('Tenencia guardada'), findsOneWidget);
   });
 
   testWidgets(
