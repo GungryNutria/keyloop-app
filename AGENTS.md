@@ -41,6 +41,7 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 - Un 409 `ACEPTAR_*` abre `/aceptar` encima de la pantalla actual y se cierra solo al aceptar → Do instead: no navegues ahí desde una pantalla; lo hace `router.dart` según `sesion.compuerta`.
 - La app entra sin código de verificación (`CODIGO_MODO=ninguno` en la API) → Do instead: ante un `siguiente` que no conoce muestra el error con reintento (`Siguiente.desconocido`); no agregues pantallas de código.
 - Una respuesta tardía puede abrir la sesión de otra persona; `mounted` sigue en `true` durante la animación de salida → Do instead: tras un `await` que abre o cambia la sesión, comprueba que la ruta siga activa (`sigueAbierta`).
+- Si se pierde la respuesta de una petición que cambia estado en la API (sin conexión, 5xx o respuesta inválida), el cambio pudo hacerse → Do instead: no sigas con el estado local, vuelve a confirmarlo con la API (`ErrorApi.resultadoIncierto`, `Sesion.elegirTitular`).
 - MOROSO se muestra "Al corriente" y SUSPENDER, "Moroso" → Do instead: usa `lib/comun/textos.dart`, que copia las palabras del portal.
 - Al cambiar de titular se verían los datos del otro mientras carga → Do instead: envuelve cada pestaña con `pestana()` en `router.dart`; la vacía sola.
 - La app no arranca contra producción (`config.dart`) → Do instead: usa desarrollo, una API local o `--dart-define=USAR_FALSO=true`.

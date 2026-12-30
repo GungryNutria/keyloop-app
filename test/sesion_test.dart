@@ -359,6 +359,64 @@ void main() {
         expect(s.yo?.titularActivoId, 'tit-2');
       });
     }
+
+    for (final (nombre, responder)
+        in <(String, void Function(Completer<http.Response>))>[
+          (
+            'sin conexión',
+            (c) => c.completeError(http.ClientException('sin red')),
+          ),
+          ('5xx', (c) => c.complete(http.Response('x', 502))),
+          ('respuesta inválida', (c) => c.complete(http.Response('x', 200))),
+        ]) {
+      test('elegir titular, $nombre: hay que volver a elegir', () async {
+        await s.entrar(_sesionDe('viejo'));
+        final respuesta = pendiente('/sesion/titular');
+        final pedido = expectLater(
+          s.elegirTitular('tit-2'),
+          throwsA(isA<ErrorApi>()),
+        );
+        await pumpEventQueue();
+        responder(respuesta);
+        await pedido;
+        expect(s.estado, EstadoSesion.elegirTitular);
+        expect(s.yo?.titularActivoId, isNull);
+        expect(s.titularSinConfirmar, isNotNull);
+        expect(s.token, 'viejo');
+
+        pendiente('/sesion/titular').complete(_respuesta(200, _yo('tit-2')));
+        await s.elegirTitular('tit-2');
+        expect(s.estado, EstadoSesion.activa);
+        expect(s.titularSinConfirmar, isNull);
+      });
+
+      test('elegir titular, $nombre: no toca la sesión nueva', () async {
+        await s.entrar(_sesionDe('viejo'));
+        final respuesta = pendiente('/sesion/titular');
+        final pedido = expectLater(
+          s.elegirTitular('tit-2'),
+          throwsA(isA<ErrorApi>()),
+        );
+        await pumpEventQueue();
+        await s.entrar(_sesionDe('nuevo'));
+        responder(respuesta);
+        await pedido;
+        expect(s.estado, EstadoSesion.activa);
+        expect(s.yo?.titularActivoId, 'tit-1');
+        expect(s.titularSinConfirmar, isNull);
+      });
+    }
+
+    test('elegir titular: si la API lo rechaza, sigue el de antes', () async {
+      await s.entrar(_sesionDe('viejo'));
+      pendiente(
+        '/sesion/titular',
+      ).complete(_respuesta(404, {'codigo': 'NO_ENCONTRADO', 'mensaje': 'x'}));
+      await expectLater(s.elegirTitular('tit-2'), throwsA(isA<ErrorApi>()));
+      expect(s.estado, EstadoSesion.activa);
+      expect(s.yo?.titularActivoId, 'tit-1');
+      expect(s.titularSinConfirmar, isNull);
+    });
   });
 }
 

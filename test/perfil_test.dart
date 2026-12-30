@@ -8,11 +8,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ayudas.dart';
 
-/// Retiene la respuesta de cambiar la contraseña y de eliminar la cuenta.
+/// Retiene respuestas, o pierde la de elegir titular después de hacer el cambio.
 class _Lenta extends ClienteFalso {
   final puerta = Completer<void>();
   bool retenerTitular = false;
   bool retenerAvisos = false;
+  ErrorApi? respuestaPerdida;
 
   @override
   Future<AvisosWhatsapp> cambiarAvisos({required bool acepta}) async {
@@ -32,7 +33,9 @@ class _Lenta extends ClienteFalso {
   @override
   Future<Yo> elegirTitular(String titularId) async {
     if (retenerTitular) await puerta.future;
-    return super.elegirTitular(titularId);
+    final yo = await super.elegirTitular(titularId);
+    if (respuestaPerdida case final e?) throw e;
+    return yo;
   }
 
   @override
@@ -205,6 +208,109 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tus datos'), findsOneWidget);
     expect(find.text('Demo Sur'), findsNWidgets(2)); // y en la barra
+  });
+
+  group('la API cambia de titular pero la respuesta se pierde', () {
+    const sinRed = ErrorApi(
+      estado: 0,
+      codigo: ErrorApi.sinConexionCodigo,
+      mensaje: 'x',
+    );
+    const mensaje = 'Sin conexión. Reintenta cuando tengas señal.';
+
+    /// María ve Demo Norte y abre "Elige qué ver" desde el Perfil.
+    Future<void> abrirCambiar(
+      WidgetTester tester,
+      _Lenta api,
+      Almacen almacen,
+    ) async {
+      api.dosTitulares = true;
+      await abrirApp(tester, api: api, almacen: almacen);
+      await entrarComoMaria(tester);
+      await tocarEn(tester, find.textContaining('Demo Norte'));
+      await tocar(tester, 'Perfil');
+      await tocar(tester, 'Cambiar');
+      expect(find.byTooltip('Atrás'), findsOneWidget);
+      api.respuestaPerdida = sinRed;
+    }
+
+    /// Obligatoria: sin Atrás, sin pestañas y sin decir cuál se está viendo.
+    void seQuedaEnElegir(WidgetTester tester) {
+      expect(find.text('Elige qué ver'), findsOneWidget);
+      expect(find.text(mensaje), findsOneWidget);
+      expect(find.byTooltip('Atrás'), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.text('No debes nada'), findsNothing);
+      expect(
+        tester
+            .widgetList<Semantics>(find.byType(Semantics))
+            .where((s) => s.properties.selected ?? false),
+        isEmpty,
+      );
+    }
+
+    void seVeDemoSur() {
+      expect(find.text('Elige qué ver'), findsNothing);
+      expect(find.text('Demo Sur'), findsOneWidget);
+      expect(find.text('Demo Norte'), findsNothing);
+      expect(find.text('1000 0007'), findsOneWidget);
+      expect(find.text('1000 0001'), findsNothing);
+    }
+
+    testWidgets('se queda en elegir hasta que la API confirme', (tester) async {
+      final api = _Lenta();
+      await abrirCambiar(tester, api, AlmacenMemoria());
+      await tocarEn(tester, find.textContaining('Demo Sur'));
+      seQuedaEnElegir(tester);
+
+      // Otra vez sin respuesta: sigue igual.
+      await tocarEn(tester, find.textContaining('Demo Sur'));
+      seQuedaEnElegir(tester);
+
+      api.respuestaPerdida = null;
+      await tocarEn(tester, find.textContaining('Demo Sur'));
+      seVeDemoSur();
+
+      // El aviso no reaparece al volver a abrirla.
+      await tocar(tester, 'Perfil');
+      await tocar(tester, 'Cambiar');
+      expect(find.text(mensaje), findsNothing);
+    });
+
+    testWidgets('al cerrar y abrir la app manda lo que diga la API', (
+      tester,
+    ) async {
+      final api = _Lenta();
+      final almacen = AlmacenMemoria();
+      await abrirCambiar(tester, api, almacen);
+      await tocarEn(tester, find.textContaining('Demo Sur'));
+      seQuedaEnElegir(tester);
+      await cerrarApp(tester);
+
+      // Todavía sin red: no enseña datos de nadie.
+      api.sinConexion = true;
+      await abrirApp(tester, api: api, almacen: almacen);
+      expect(find.text(mensaje), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+
+      api.sinConexion = false;
+      await tocar(tester, 'Reintentar');
+      seVeDemoSur();
+    });
+
+    testWidgets('aunque se haya regresado al Perfil antes', (tester) async {
+      final api = _Lenta();
+      await abrirCambiar(tester, api, AlmacenMemoria());
+      api.retenerTitular = true;
+      await tester.tap(find.textContaining('Demo Sur'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Atrás'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tus datos'), findsOneWidget);
+      api.puerta.complete();
+      await tester.pumpAndSettle();
+      seQuedaEnElegir(tester);
+    });
   });
 
   testWidgets('mientras se elimina la cuenta, el diálogo no se cierra', (

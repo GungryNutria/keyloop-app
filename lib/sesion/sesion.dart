@@ -119,6 +119,10 @@ class Sesion extends ChangeNotifier {
   ErrorApi? errorArranque;
   FinDeSesion fin = FinDeSesion.ninguno;
 
+  /// Por qué no se sabe si quedó el titular elegido; null si no hay duda. Vive aquí
+  /// porque "Elige qué ver" se vuelve a crear al quedar obligatoria y lo tiene que decir.
+  ErrorApi? titularSinConfirmar;
+
   /// Con el que se entró la última vez en este teléfono; vacío si no hay.
   String celular = '';
 
@@ -189,8 +193,20 @@ class Sesion extends ChangeNotifier {
   Future<void> aceptarTerminos(DocumentoLegal terminos) =>
       _actualizar(() => api.aceptarTerminos(terminos));
 
-  Future<void> elegirTitular(String titularId) =>
-      _actualizar(() => api.elegirTitular(titularId));
+  /// Si no se sabe si la API hizo el cambio, el titular de antes ya no vale: se vuelve
+  /// a "Elige qué ver" hasta que la API confirme uno. Repetir la elección es seguro.
+  Future<void> elegirTitular(String titularId) async {
+    final antes = token;
+    try {
+      await _actualizar(() => api.elegirTitular(titularId));
+    } on ErrorApi catch (e) {
+      if (e.resultadoIncierto && token == antes) {
+        titularSinConfirmar = e;
+        pedir(Compuerta.elegirTitular);
+      }
+      rethrow;
+    }
+  }
 
   /// Aplica la respuesta solo si la sesión que la pidió sigue abierta: pudo
   /// cerrarse, o ser ya otra, mientras la API contestaba.
@@ -256,11 +272,13 @@ class Sesion extends ChangeNotifier {
     estado = nuevo.titularActivoId == null
         ? EstadoSesion.elegirTitular
         : EstadoSesion.activa;
+    if (estado == EstadoSesion.activa) titularSinConfirmar = null;
   }
 
   Future<void> _olvidar(FinDeSesion motivo) async {
     token = null;
     yo = null;
+    titularSinConfirmar = null;
     fin = motivo;
     estado = EstadoSesion.sinSesion;
     await _borrarGuardado();
