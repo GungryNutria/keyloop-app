@@ -8,6 +8,7 @@ import '../comun/boton_principal.dart';
 import '../comun/errores.dart';
 import '../comun/pantalla_entrada.dart';
 import '../comun/piezas.dart';
+import '../comun/sigue_abierta.dart';
 import '../sesion/sesion.dart';
 import '../tema/tema.dart';
 import '../tema/tokens.dart';
@@ -42,7 +43,7 @@ class _ElegirTitularPantallaState extends State<ElegirTitularPantalla> {
       await widget.sesion.elegirTitular(t.id);
       // Desde el Perfil la sesión ya estaba activa: las pantallas recargan y se vuelve a Mis TAGs.
       widget.datos.invalidar();
-      if (mounted) context.go('/tags');
+      if (mounted && sigueAbierta) context.go('/tags');
     } on ErrorApi catch (e) {
       if (!mounted) return;
       setState(() {

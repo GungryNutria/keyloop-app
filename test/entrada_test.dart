@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +36,35 @@ class _ConCodigo extends ClienteFalso {
   @override
   Future<Siguiente> consultarCelular(String celular) async =>
       pideCodigo ? Siguiente.desde('codigo') : super.consultarCelular(celular);
+}
+
+/// Retiene la respuesta de abrir la sesión de María o de crear la cuenta nueva.
+class _Lenta extends ClienteFalso {
+  final puerta = Completer<void>();
+
+  @override
+  Future<SesionResidente> iniciarSesion(String celular, String clave) async {
+    final r = await super.iniciarSesion(celular, clave);
+    if (celular == ClienteFalso.celularMaria) await puerta.future;
+    return r;
+  }
+
+  @override
+  Future<SesionResidente> crearCuenta({
+    required String celular,
+    required String contrasena,
+    required DocumentosLegales documentos,
+    bool aceptaAvisos = false,
+  }) async {
+    final r = await super.crearCuenta(
+      celular: celular,
+      contrasena: contrasena,
+      documentos: documentos,
+      aceptaAvisos: aceptaAvisos,
+    );
+    await puerta.future;
+    return r;
+  }
 }
 
 void main() {
@@ -487,6 +518,70 @@ void main() {
       );
       expect(marcada(tester, casillaAviso), isTrue);
     });
+  });
+
+  group('una respuesta tardía no abre la sesión', () {
+    /// Deja la petición en el aire, con la pantalla de [celular] abierta.
+    Future<void> pedir(WidgetTester tester, String celular) async {
+      await escribirCelular(tester, celular);
+      await tocar(tester, 'Continuar');
+      if (celular == ClienteFalso.celularMaria) {
+        await escribirEn(tester, 'Contraseña', ClienteFalso.contrasenaMaria);
+        await tester.tap(find.text('Entrar'));
+      } else {
+        await escribirEn(tester, 'Contraseña', 'Nueva1234');
+        await escribirEn(tester, 'Repite la contraseña', 'Nueva1234');
+        await tocarEn(tester, find.text(casillaAviso));
+        await tocarEn(tester, find.text(casillaTerminos));
+        await tester.ensureVisible(find.text('Crear contraseña y entrar'));
+        await tester.pump();
+        await tester.tap(find.text('Crear contraseña y entrar'));
+      }
+      await tester.pump();
+      await tester.ensureVisible(find.text('Cambiar'));
+      await tester.pump();
+      await tester.tap(find.text('Cambiar'));
+      await tester.pump();
+    }
+
+    for (final (pantalla, celular) in [
+      ('contraseña', ClienteFalso.celularMaria),
+      ('crear cuenta', ClienteFalso.celularNuevo),
+    ]) {
+      testWidgets('$pantalla: ya entró Ana y sigue siendo Ana', (tester) async {
+        final api = _Lenta();
+        final almacen = AlmacenMemoria();
+        await abrirApp(tester, api: api, almacen: almacen);
+        await pedir(tester, celular);
+        await tester.pumpAndSettle();
+        await entrarComoAna(tester);
+        expect(find.text('Hola, Ana'), findsOneWidget);
+        final token = almacen.token;
+
+        api.puerta.complete();
+        await tester.pumpAndSettle();
+        expect(almacen.token, token);
+        expect(almacen.celular, ClienteFalso.celularAna);
+        expect(find.text('Hola, Ana'), findsOneWidget);
+      });
+
+      testWidgets('$pantalla: tampoco durante la animación de salida', (
+        tester,
+      ) async {
+        final api = _Lenta();
+        final almacen = AlmacenMemoria();
+        await abrirApp(tester, api: api, almacen: almacen);
+        await pedir(tester, celular);
+        await tester.pump(const Duration(milliseconds: 50));
+        // Sigue montada: aquí `mounted` solo no alcanza.
+        expect(find.text('Cambiar'), findsOneWidget);
+        api.puerta.complete();
+        await tester.pumpAndSettle();
+        expect(enEntrar, findsOneWidget);
+        expect(almacen.token, isNull);
+        expect(almacen.celular, isNull);
+      });
+    }
   });
 
   group('AC-11: por qué no hay sesión', () {

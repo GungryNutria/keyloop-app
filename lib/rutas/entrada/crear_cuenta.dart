@@ -10,6 +10,7 @@ import '../../comun/limite.dart';
 import '../../comun/pantalla_entrada.dart';
 import '../../comun/piezas.dart';
 import '../../comun/reglas_de_contrasena.dart';
+import '../../comun/sigue_abierta.dart';
 import '../../comun/validadores.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tokens.dart';
@@ -111,10 +112,12 @@ class _CrearCuentaPantallaState extends State<CrearCuentaPantalla>
         documentos: documentos,
         aceptaAvisos: _aceptaAvisos,
       );
+      // Se fue a otro celular mientras la API contestaba: esa respuesta ya no abre sesión.
+      if (!sigueAbierta) return;
       entrada.limpiar();
       await widget.sesion.entrar(r);
     } on ErrorApi catch (e) {
-      if (!mounted) return;
+      if (!sigueAbierta) return;
       _fallar(e);
     }
   }

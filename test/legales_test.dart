@@ -252,6 +252,32 @@ void main() {
       expect(api.aceptados.last.$2, '2027-01-15');
     });
 
+    testWidgets('la misma versión con otro sha256 también desmarca', (
+      tester,
+    ) async {
+      final api = _Api()..avisoPendiente = true;
+      await abrirApp(tester, api: api);
+      await entrarComoMaria(tester);
+      await marcar(tester, casillaAviso);
+      expect(marcada(tester, casillaAviso), isTrue);
+      final a = api.vigentes.avisoPrivacidad;
+      api.vigentes = DocumentosLegales(
+        avisoPrivacidad: DocumentoLegal(
+          version: a.version,
+          sha256: 'd' * 64,
+          borrador: a.borrador,
+          texto: a.texto,
+        ),
+        terminos: api.vigentes.terminos,
+      );
+      await tocarEn(tester, find.text('Leer el aviso'));
+      await tester.tap(find.byTooltip('Atrás'));
+      await tester.pumpAndSettle();
+      expect(marcada(tester, casillaAviso), isFalse);
+      expect(habilitado(tester, 'Continuar'), isFalse);
+      expect(api.aceptados, isEmpty);
+    });
+
     testWidgets('va antes que elegir titular', (tester) async {
       final api = ClienteFalso()
         ..dosTitulares = true

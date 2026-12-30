@@ -6,6 +6,7 @@ import '../../comun/boton_principal.dart';
 import '../../comun/errores.dart';
 import '../../comun/pantalla_entrada.dart';
 import '../../comun/piezas.dart';
+import '../../comun/sigue_abierta.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
@@ -60,7 +61,7 @@ class _AceptarPantallaState extends State<AceptarPantalla>
           TipoDocumento.aviso => widget.sesion.aceptarAviso(documento),
           TipoDocumento.terminos => widget.sesion.aceptarTerminos(documento),
         };
-        if (!mounted) return;
+        if (!sigueAbierta) return;
       }
     } on ErrorApi catch (e) {
       if (!mounted) return;

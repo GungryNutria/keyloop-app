@@ -8,6 +8,7 @@ import '../../comun/errores.dart';
 import '../../comun/limite.dart';
 import '../../comun/pantalla_entrada.dart';
 import '../../comun/piezas.dart';
+import '../../comun/sigue_abierta.dart';
 import '../../sesion/sesion.dart';
 import 'celular_fijo.dart';
 import 'entrada.dart';
@@ -64,10 +65,12 @@ class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
         widget.entrada.celular,
         _ctrl.text,
       );
+      // Se fue a otro celular mientras la API contestaba: esa respuesta ya no abre sesión.
+      if (!sigueAbierta) return;
       widget.entrada.limpiar();
       await widget.sesion.entrar(r);
     } on ErrorApi catch (e) {
-      if (!mounted) return;
+      if (!mounted || !sigueAbierta) return;
       if (e.codigo == 'SIN_TITULARES') {
         widget.entrada.irANoRegistrado(context);
         return;

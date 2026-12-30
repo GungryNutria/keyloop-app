@@ -11,6 +11,7 @@ import '../../comun/limite.dart';
 import '../../comun/pantalla_entrada.dart';
 import '../../comun/piezas.dart';
 import '../../comun/reglas_de_contrasena.dart';
+import '../../comun/sigue_abierta.dart';
 import '../../comun/validadores.dart';
 import '../../tema/tema.dart';
 
@@ -122,7 +123,7 @@ class _CambiarContrasenaPantallaState extends State<CambiarContrasenaPantalla> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Contraseña cambiada.')));
-    context.pop();
+    if (sigueAbierta) context.pop();
   }
 
   @override

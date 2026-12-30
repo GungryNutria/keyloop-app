@@ -1,8 +1,39 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyloop_app/api/cliente_falso.dart';
+import 'package:keyloop_app/api/modelos.dart';
+import 'package:keyloop_app/sesion/sesion.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ayudas.dart';
+
+/// Retiene la respuesta de cambiar la contraseña y de eliminar la cuenta.
+class _Lenta extends ClienteFalso {
+  final puerta = Completer<void>();
+  bool retenerTitular = false;
+
+  @override
+  Future<void> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  }) async {
+    await puerta.future;
+    await super.cambiarContrasena(actual: actual, nueva: nueva);
+  }
+
+  @override
+  Future<Yo> elegirTitular(String titularId) async {
+    if (retenerTitular) await puerta.future;
+    return super.elegirTitular(titularId);
+  }
+
+  @override
+  Future<void> eliminarCuenta(String contrasena) async {
+    await puerta.future;
+    await super.eliminarCuenta(contrasena);
+  }
+}
 
 void main() {
   usarFuentesReales();
@@ -133,11 +164,62 @@ void main() {
     },
   );
 
+  testWidgets('si se regresa al elegir titular, sigue en el Perfil', (
+    tester,
+  ) async {
+    final api = _Lenta()..dosTitulares = true;
+    await abrirApp(tester, api: api);
+    await entrarComoMaria(tester);
+    await tester.tap(find.textContaining('Demo Norte'));
+    await tester.pumpAndSettle();
+    await tocar(tester, 'Perfil');
+    await tocar(tester, 'Cambiar');
+    api.retenerTitular = true;
+    await tester.tap(find.textContaining('Demo Sur'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Atrás'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    api.puerta.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Cerrar sesión'), findsOneWidget);
+    expect(find.text('Demo Sur'), findsOneWidget);
+  });
+
+  testWidgets('mientras se elimina la cuenta, el diálogo no se cierra', (
+    tester,
+  ) async {
+    final api = _Lenta();
+    final almacen = AlmacenMemoria();
+    await abrirApp(tester, api: api, almacen: almacen);
+    await entrarComoMaria(tester);
+    await tocar(tester, 'Perfil');
+    await tocarConScroll(tester, 'Eliminar mi cuenta');
+    await tester.enterText(
+      find.byType(TextField),
+      ClienteFalso.contrasenaMaria,
+    );
+    await tester.pump();
+    await tester.tap(find.text('Eliminar cuenta'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Eliminando…'), findsOneWidget);
+    api.puerta.complete();
+    await tester.pumpAndSettle();
+    expect(enEntrar, findsOneWidget);
+    expect(almacen.token, isNull);
+    expect(almacen.celular, isNull);
+  });
+
   group('cambiar la contraseña', () {
     const guardar = 'Guardar contraseña';
 
-    Future<ClienteFalso> abrir(WidgetTester tester) async {
-      final api = ClienteFalso();
+    Future<ClienteFalso> abrir(
+      WidgetTester tester, [
+      ClienteFalso? cliente,
+    ]) async {
+      final api = cliente ?? ClienteFalso();
       await abrirApp(tester, api: api);
       await entrarComoMaria(tester);
       await tocar(tester, 'Perfil');
@@ -167,6 +249,25 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       final r = await api.iniciarSesion(ClienteFalso.celularMaria, 'Otra12345');
       expect(r.yo.celular, ClienteFalso.celularMaria);
+    });
+
+    testWidgets('si se regresa antes, la respuesta no cierra otra pantalla', (
+      tester,
+    ) async {
+      final api = _Lenta();
+      await abrir(tester, api);
+      await llenar(tester);
+      await tester.ensureVisible(find.text(guardar));
+      await tester.pump();
+      await tester.tap(find.text(guardar));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Atrás'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      api.puerta.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(NavigationBar), findsOneWidget);
     });
 
     testWidgets('igual a la anterior, no coinciden y actual equivocada', (

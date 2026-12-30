@@ -193,7 +193,7 @@ void main() {
       expect(s.estado, EstadoSesion.elegirTitular);
     });
 
-    test('al salir el token se borra antes de avisar a la API', () async {
+    test('al salir sin conexión el token se borra igual', () async {
       await s.entrar(await maria());
       api.sinConexion = true;
       final saliendo = s.salir();
