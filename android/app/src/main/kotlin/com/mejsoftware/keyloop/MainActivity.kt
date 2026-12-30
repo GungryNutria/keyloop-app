@@ -30,8 +30,11 @@ class MainActivity : FlutterActivity() {
                             respuesta.success(null)
                         }
                         "borrar" -> {
-                            carpeta.deleteRecursively()
-                            respuesta.success(null)
+                            if (carpeta.deleteRecursively()) {
+                                respuesta.success(null)
+                            } else {
+                                respuesta.error("PDF", "SinBorrar", null)
+                            }
                         }
                         else -> respuesta.notImplemented()
                     }

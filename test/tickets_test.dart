@@ -23,11 +23,24 @@ class _Lenta extends ClienteFalso {
   bool retenerPagina = false;
   bool fallanTickets = false;
 
+  /// Un pago que entra después de pedir la primera página.
+  Ticket? nuevo;
+
   @override
   Future<PaginaTickets> tickets({int pagina = 1, int tamano = 20}) async {
     if (fallanTickets) throw error(500, 'ERROR');
     if (retenerPagina && pagina > 1) await puerta.future;
-    return super.tickets(pagina: pagina, tamano: tamano);
+    final p = await super.tickets(pagina: pagina, tamano: tamano);
+    final n = nuevo;
+    if (n == null || pagina == 1) return p;
+    // La lista se recorrió: la segunda página empieza con el último de la primera.
+    final todos = [n, ...(await super.tickets(tamano: 99)).items];
+    return PaginaTickets(
+      items: todos.skip((pagina - 1) * tamano).take(tamano).toList(),
+      cantidad: todos.length,
+      pagina: pagina,
+      tamano: tamano,
+    );
   }
 
   @override
@@ -38,6 +51,17 @@ class _Lenta extends ClienteFalso {
     final pdf = await super.ticketPdf(id, formato: formato);
     await puerta.future;
     return pdf;
+  }
+}
+
+/// Sin app de PDF, y tarda en decirlo.
+class _VisorQueTarda extends VisorFalso {
+  final puerta = Completer<void>();
+  @override
+  Future<bool> ver(Uint8List pdf, String nombre) async {
+    await super.ver(pdf, nombre);
+    await puerta.future;
+    return false;
   }
 }
 
@@ -146,6 +170,33 @@ void main() {
       expect(find.text('Ver más'), findsOneWidget);
     });
 
+    testWidgets('un pago que entra entre dos páginas no repite ninguno', (
+      tester,
+    ) async {
+      final api = _Lenta();
+      await abrir(tester, api: api);
+      api.nuevo = Ticket(
+        id: 'tk-1352',
+        folio: 1352,
+        anulado: false,
+        fecha: DateTime.utc(2026, 12, 23),
+        metodo: 'efectivo',
+        totalCentavos: 50000,
+        cargoServicioCentavos: 0,
+      );
+      await tocarEn(tester, find.text('Ver más'));
+      // El último de la primera página, una sola vez, y los 23 completos.
+      expect(find.text('Ticket 1324', findRichText: true), findsOneWidget);
+      expect(find.text('Ticket 1321', findRichText: true), findsOneWidget);
+      expect(find.byType(OutlinedButton), findsNWidgets(46));
+      expect(find.text('Ver más'), findsNothing);
+    });
+
+    testWidgets('el lector puede tocar todos los botones', (tester) async {
+      await abrir(tester, alto: 1200);
+      expect(botonesSeTocan(tester), greaterThan(10));
+    });
+
     testWidgets('vacío, y error con Reintentar', (tester) async {
       final api = ClienteFalso()..fallas['tickets'] = error(500, 'ERROR');
       await abrirApp(tester, api: api);
@@ -230,6 +281,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(activo(tester, _verPdf), isTrue);
       expect(visor.hechos, hasLength(1));
+    });
+
+    testWidgets('si se piden dos, solo se abre el último', (tester) async {
+      final api = _Lenta();
+      final visor = VisorFalso();
+      await abrir(tester, api: api, visor: visor, alto: 900);
+      await tester.tap(boton(_verPdf));
+      await tester.pump();
+      await tester.tap(boton('Ver el PDF del ticket 1342'));
+      await tester.pump();
+      api.puerta.complete();
+      await tester.pumpAndSettle();
+      expect(visor.hechos, ['ver ticket-1342.pdf']);
+      expect(activo(tester, _verPdf), isTrue);
+    });
+
+    testWidgets('si la sesión se va al abrirlo, ya no se comparte', (
+      tester,
+    ) async {
+      final api = ClienteFalso();
+      final visor = _VisorQueTarda();
+      await abrir(tester, api: api, visor: visor);
+      await tester.ensureVisible(boton(_verPdf));
+      await tester.pumpAndSettle();
+      await tester.tap(boton(_verPdf));
+      await tester.pump();
+      expect(visor.hechos, ['ver ticket-1351.pdf']);
+      api.alNoAutorizado!(error(401, 'NO_AUTENTICADO'));
+      visor.puerta.complete();
+      await tester.pumpAndSettle();
+      expect(enEntrar, findsOneWidget);
+      expect(visor.hechos, ['ver ticket-1351.pdf']);
+      expect(visor.archivos, isEmpty);
     });
 
     testWidgets('en Android sin app de PDF se ofrece compartir, y lo dice', (

@@ -123,6 +123,10 @@ class Sesion extends ChangeNotifier {
   /// porque "Elige qué ver" se vuelve a crear al quedar obligatoria y lo tiene que decir.
   ErrorApi? titularSinConfirmar;
 
+  /// Se pidió eliminar la cuenta y no se sabe si se eliminó: un 401 ya no es una sesión
+  /// vencida, es que la cuenta no existe.
+  bool eliminacionIncierta = false;
+
   /// Con el que se entró la última vez en este teléfono; vacío si no hay.
   String celular = '';
 
@@ -181,6 +185,7 @@ class Sesion extends ChangeNotifier {
       _avisarFallo('guardar el celular', e);
     }
     fin = FinDeSesion.ninguno;
+    eliminacionIncierta = false;
     _aplicar(r.yo);
     notifyListeners();
   }
@@ -237,14 +242,50 @@ class Sesion extends ChangeNotifier {
     }
   }
 
-  /// La cuenta se eliminó: no queda sesión que cerrar en la API.
-  Future<void> cuentaEliminada() async {
-    celular = '';
+  /// Elimina la cuenta y cierra la sesión en el teléfono. Si se pierde la respuesta le
+  /// pregunta a la API: si ya no reconoce la sesión, la cuenta se eliminó. Lanza el
+  /// error si la cuenta sigue o si no se pudo saber ([eliminacionIncierta]).
+  Future<void> eliminarCuenta(String contrasena) async {
+    final antes = token;
+    try {
+      await api.eliminarCuenta(contrasena);
+    } on ErrorApi catch (e) {
+      if (token != antes) return;
+      if (e.resultadoIncierto) {
+        if (!await _seElimino(antes)) rethrow;
+      } else if (!eliminacionIncierta || !e.noAutorizado) {
+        rethrow;
+      }
+    }
+    if (token == antes) await cuentaEliminada();
+  }
+
+  Future<bool> _seElimino(String? antes) async {
+    eliminacionIncierta = true;
+    try {
+      await api.yo();
+      eliminacionIncierta = false;
+      return false;
+    } on ErrorApi catch (e) {
+      if (token != antes || e.noAutorizado) return true;
+      // Si la app se cierra antes de saberlo, que no quede el celular.
+      await _borrarCelular();
+      return false;
+    }
+  }
+
+  Future<void> _borrarCelular() async {
     try {
       await almacen.borrarCelular();
     } catch (e) {
       _avisarFallo('borrar el celular', e);
     }
+  }
+
+  /// La cuenta se eliminó: no queda sesión que cerrar en la API.
+  Future<void> cuentaEliminada() async {
+    celular = '';
+    await _borrarCelular();
     await _olvidar(FinDeSesion.salida);
     notifyListeners();
   }
@@ -252,6 +293,10 @@ class Sesion extends ChangeNotifier {
   /// Un 401 de cualquier petición con Bearer: borra el token y regresa a la entrada.
   void expulsar(ErrorApi error) {
     if (estado == EstadoSesion.sinSesion) return;
+    if (eliminacionIncierta) {
+      cuentaEliminada();
+      return;
+    }
     _olvidar(_finPor(error)).then((_) => notifyListeners());
   }
 
@@ -279,6 +324,7 @@ class Sesion extends ChangeNotifier {
     token = null;
     yo = null;
     titularSinConfirmar = null;
+    eliminacionIncierta = false;
     fin = motivo;
     estado = EstadoSesion.sinSesion;
     await _borrarGuardado();

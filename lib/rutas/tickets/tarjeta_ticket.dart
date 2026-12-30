@@ -37,6 +37,9 @@ class TarjetaTicket extends StatefulWidget {
 }
 
 class _TarjetaTicketState extends State<TarjetaTicket> {
+  /// Solo se abre el último PDF que se pidió, sea del ticket que sea.
+  static int _ultimo = 0;
+
   /// La que está descargando.
   _Accion? _enCurso;
   String? _error;
@@ -46,6 +49,8 @@ class _TarjetaTicketState extends State<TarjetaTicket> {
     final ticket = widget.ticket;
     final sesion = widget.sesion;
     final titular = sesion.yo?.titularActivoId;
+    final token = sesion.token;
+    final mio = ++_ultimo;
     setState(() {
       _enCurso = accion;
       _error = null;
@@ -55,15 +60,21 @@ class _TarjetaTicketState extends State<TarjetaTicket> {
     var sinVisor = false;
     try {
       final pdf = await widget.api.ticketPdf(ticket.id);
-      // Si ya salió, cambió de titular o se fue a otra pantalla, el PDF ni se escribe.
-      if (mounted &&
+      // Si ya salió, cambió de titular, se fue a otra pantalla o pidió otro ticket, el
+      // PDF ni se escribe.
+      bool vigente() =>
+          mounted &&
+          mio == _ultimo &&
           sigueAbierta &&
           TickerMode.valuesOf(context).enabled &&
-          sesion.yo?.titularActivoId == titular) {
-        final nombre = 'ticket-${ticket.folio}.pdf';
-        sinVisor =
-            accion == _Accion.ver && !await widget.visor.ver(pdf, nombre);
-        if (sinVisor || accion == _Accion.compartir) {
+          sesion.token == token &&
+          sesion.yo?.titularActivoId == titular;
+      final nombre = 'ticket-${ticket.folio}.pdf';
+      if (vigente()) {
+        final ver = accion == _Accion.ver;
+        final abierto = ver && await widget.visor.ver(pdf, nombre);
+        if (!abierto && vigente()) {
+          sinVisor = ver;
           await widget.visor.compartir(pdf, nombre);
         }
       }

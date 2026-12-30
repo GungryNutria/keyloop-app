@@ -1,32 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../api/cliente.dart';
 import '../../api/modelos.dart';
 import '../../comun/campo_contrasena.dart';
 import '../../comun/errores.dart';
 import '../../comun/piezas.dart';
+import '../../comun/sigue_abierta.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
 
 /// Pregunta y, si la cuenta se borró, cierra la sesión en el teléfono.
-Future<void> eliminarCuenta(
-  BuildContext context, {
-  required ApiResidente api,
-  required Sesion sesion,
-}) async {
-  final borrada = await showDialog<bool>(
-    context: context,
-    builder: (_) => DialogoEliminarCuenta(api: api),
-  );
-  if (borrada == true) await sesion.cuentaEliminada();
-}
+Future<void> eliminarCuenta(BuildContext context, {required Sesion sesion}) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => DialogoEliminarCuenta(sesion: sesion),
+    );
 
 /// Diálogo de confirmación de eliminar la cuenta (REQ-R11, REQ-R24): explica que los
-/// TAGs y los datos siguen en la caja y pide la contraseña. Devuelve `true` si se borró.
+/// TAGs y los datos siguen en la caja y pide la contraseña.
 class DialogoEliminarCuenta extends StatefulWidget {
-  const DialogoEliminarCuenta({super.key, required this.api});
-  final ApiResidente api;
+  const DialogoEliminarCuenta({super.key, required this.sesion});
+  final Sesion sesion;
 
   @override
   State<DialogoEliminarCuenta> createState() => _DialogoEliminarCuentaState();
@@ -50,14 +44,16 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
       _error = null;
     });
     try {
-      await widget.api.eliminarCuenta(_ctrl.text);
-      if (mounted) Navigator.of(context).pop(true);
+      await widget.sesion.eliminarCuenta(_ctrl.text);
+      if (mounted && sigueAbierta) Navigator.of(context).pop();
     } on ErrorApi catch (e) {
       if (!mounted) return;
       setState(() {
         _borrando = false;
         _error = e.codigo == 'CONTRASENA_INCORRECTA'
             ? mensajeContrasenaIncorrecta
+            : widget.sesion.eliminacionIncierta
+            ? 'No sabemos si tu cuenta se eliminó. Reintenta cuando tengas señal.'
             : mensajeDeError(e);
       });
     }
@@ -104,9 +100,7 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
         ),
         actions: [
           TextButton(
-            onPressed: _borrando
-                ? null
-                : () => Navigator.of(context).pop(false),
+            onPressed: _borrando ? null : () => Navigator.of(context).pop(),
             child: const Text('Cancelar'),
           ),
           FilledButton(

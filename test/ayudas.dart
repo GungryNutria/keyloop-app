@@ -1,4 +1,7 @@
+import 'dart:ui' show Tristate;
+
 import 'package:material_ui/material_ui.dart' show ButtonStyleButton, TextField;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -191,6 +194,42 @@ bool habilitado(WidgetTester tester, String boton) =>
         )
         .onPressed !=
     null;
+
+/// Todo lo que el lector anuncia como botón o enlace activo se puede tocar con él.
+/// Devuelve cuántos hay, para que la prueba no pase con una pantalla vacía.
+int botonesSeTocan(WidgetTester tester) {
+  final semantica = tester.ensureSemantics();
+  var cuantos = 0;
+  void revisar(SemanticsNode nodo) {
+    final d = nodo.getSemanticsData();
+    final f = d.flagsCollection;
+    if ((f.isButton || f.isLink) && f.isEnabled != Tristate.isFalse) {
+      cuantos++;
+      expect(
+        d.hasAction(SemanticsAction.tap),
+        isTrue,
+        reason: 'El lector no puede tocar "${d.label}${d.tooltip}".',
+      );
+    }
+    nodo.visitChildren((hijo) {
+      revisar(hijo);
+      return true;
+    });
+  }
+
+  revisar(
+    tester.binding.rootPipelineOwner.semanticsOwner?.rootSemanticsNode ??
+        tester
+            .binding
+            .renderViews
+            .first
+            .owner!
+            .semanticsOwner!
+            .rootSemanticsNode!,
+  );
+  semantica.dispose();
+  return cuantos;
+}
 
 bool marcada(WidgetTester tester, String etiqueta) =>
     tester.widget<Casilla>(laCasilla(etiqueta)).marcada;

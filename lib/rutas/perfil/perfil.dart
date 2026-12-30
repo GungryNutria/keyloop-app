@@ -40,8 +40,7 @@ class _PerfilPantallaState extends State<PerfilPantalla> with ConCargadores {
   @override
   Listenable get recargarCon => widget.datos;
 
-  Future<void> _eliminar() =>
-      eliminarCuenta(context, api: widget.datos.api, sesion: widget.sesion);
+  Future<void> _eliminar() => eliminarCuenta(context, sesion: widget.sesion);
 
   @override
   Widget build(BuildContext context) => ListaRecargable(
@@ -191,7 +190,9 @@ class _Accion extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
+      enabled: alToque != null,
       label: texto,
+      onTap: alToque,
       excludeSemantics: true,
       child: InkWell(
         onTap: alToque,
