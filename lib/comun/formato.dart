@@ -75,9 +75,8 @@ String montoParaCopiar(int centavos) =>
     '${centavos ~/ 100}.${'${centavos % 100}'.padLeft(2, '0')}';
 
 /// De "012180000123456789" a `0121 8000 0123 4567 89`: la CLABE y la referencia.
-String enGrupos(String s) => sinEspacios(
-  s,
-).replaceAllMapped(RegExp(r'.{4}(?=.)'), (m) => '${m[0]} ');
+String enGrupos(String s) =>
+    sinEspacios(s).replaceAllMapped(RegExp(r'.{4}(?=.)'), (m) => '${m[0]} ');
 
 String sinEspacios(String s) => s.replaceAll(RegExp(r'\s+'), '');
 

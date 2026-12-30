@@ -89,7 +89,9 @@ List<TagDelPagar> tagsDelPagar(APagar a, [APagar? sinAnual]) {
           numero: rs.first.numero ?? '',
           estadoCobranza: rs.first.estadoCobranza,
           mensual:
-              (o?.elegida ?? false ? _mensual(de(sinAnual, id)) : _mensual(rs)) ??
+              (o?.elegida ?? false
+                  ? _mensual(de(sinAnual, id))
+                  : _mensual(rs)) ??
               (
                 meses: o == null ? '' : mesDeApi(o.desde),
                 centavos: null,
@@ -218,32 +220,33 @@ String _queLleva(Iterable<RenglonAPagar> rs, bool conPeriodo) {
 
 /// Los pagos en que la API dividió la selección. El "de" es el número del último: en una
 /// división ya empezada la API sigue la numeración.
-List<PagoDeLaDivision> pagosDeLaDivision(APagar a, {bool conPeriodo = false}) =>
-    [
-      for (final g in a.division)
-        () {
-          final porTexto = <String, List<String>>{};
-          for (final id in g.tagIds) {
-            final rs = a.renglones.where(
-              (r) => r.pago == g.numero && r.tagId == id,
-            );
-            if (rs.isEmpty) continue;
-            (porTexto[_queLleva(rs, conPeriodo)] ??= []).add(
-              numeroEnTexto(rs.first.numero ?? ''),
-            );
-          }
-          return PagoDeLaDivision(
-            grupo: g,
-            de: a.division.last.numero,
-            lineas: [
-              if (g.cuotaCasa) 'Cuota de la casa',
-              for (final MapEntry(key: texto, value: numeros)
-                  in porTexto.entries)
-                'TAG ${_lista(numeros)} · $texto',
-            ],
-          );
-        }(),
-    ];
+List<PagoDeLaDivision> pagosDeLaDivision(
+  APagar a, {
+  bool conPeriodo = false,
+}) => [
+  for (final g in a.division)
+    () {
+      final porTexto = <String, List<String>>{};
+      for (final id in g.tagIds) {
+        final rs = a.renglones.where(
+          (r) => r.pago == g.numero && r.tagId == id,
+        );
+        if (rs.isEmpty) continue;
+        (porTexto[_queLleva(rs, conPeriodo)] ??= []).add(
+          numeroEnTexto(rs.first.numero ?? ''),
+        );
+      }
+      return PagoDeLaDivision(
+        grupo: g,
+        de: a.division.last.numero,
+        lineas: [
+          if (g.cuotaCasa) 'Cuota de la casa',
+          for (final MapEntry(key: texto, value: numeros) in porTexto.entries)
+            'TAG ${_lista(numeros)} · $texto',
+        ],
+      );
+    }(),
+];
 
 /// Se divide ahora, o sigue una división ya empezada.
 bool esPagoDeVarios(APagar a) =>
@@ -321,8 +324,7 @@ AvisoAlPagar? avisoAlPagar(
       texto: e.sinConexion
           ? mensajeSinConexion
           // Sin mensaje propio de la API: un proxy o un cuerpo que no se entiende.
-          : e.codigo == 'ERROR' ||
-                e.codigo == ErrorApi.respuestaInvalidaCodigo
+          : e.codigo == 'ERROR' || e.codigo == ErrorApi.respuestaInvalidaCodigo
           ? _algoSalioMal
           : e.mensaje,
     ),

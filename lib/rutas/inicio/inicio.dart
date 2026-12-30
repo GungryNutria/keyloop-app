@@ -114,8 +114,7 @@ class _InicioPantallaState extends State<InicioPantalla> with ConCargadores {
               spacing: Tk.md,
               children: [EsqueletoTarjeta(), EsqueletoTarjeta()],
             ),
-            constructor: (_, inicio) =>
-                _Tags(
+            constructor: (_, inicio) => _Tags(
               tags: inicio.tags,
               adeudo: _adeudo.datos,
               enLinea: enLinea,

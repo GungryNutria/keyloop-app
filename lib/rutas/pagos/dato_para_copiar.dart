@@ -55,9 +55,7 @@ class _DatoParaCopiarState extends State<DatoParaCopiar> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo copiar. Escríbelo a mano.'),
-          ),
+          const SnackBar(content: Text('No se pudo copiar. Escríbelo a mano.')),
         );
       return;
     }

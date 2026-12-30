@@ -10,6 +10,7 @@ import 'ayudas.dart';
 
 /// Retiene respuestas, o pierde la de elegir titular después de hacer el cambio.
 class _Lenta extends ClienteFalso {
+  bool seElimina = true;
   final puerta = Completer<void>();
   bool retenerTitular = false;
   int pedidosDeTitular = 0;
@@ -45,7 +46,8 @@ class _Lenta extends ClienteFalso {
   @override
   Future<void> eliminarCuenta(String contrasena) async {
     await puerta.future;
-    await super.eliminarCuenta(contrasena);
+    if (seElimina) await super.eliminarCuenta(contrasena);
+    if (respuestaPerdida case final e?) throw e;
   }
 }
 
@@ -374,6 +376,101 @@ void main() {
     expect(almacen.celular, isNull);
   });
 
+  group('se pierde la respuesta al eliminar la cuenta', () {
+    Future<(_Lenta, AlmacenMemoria)> eliminar(
+      WidgetTester tester, {
+      required bool seElimina,
+      ErrorApi? alConfirmar,
+    }) async {
+      final api = _Lenta()
+        ..seElimina = seElimina
+        ..respuestaPerdida = error(0, ErrorApi.sinConexionCodigo)
+        ..puerta.complete();
+      final almacen = AlmacenMemoria();
+      await abrirApp(tester, api: api, almacen: almacen);
+      await entrarComoMaria(tester);
+      await tocar(tester, 'Perfil');
+      await tocarConScroll(tester, 'Eliminar mi cuenta');
+      await tester.enterText(
+        find.byType(TextField),
+        ClienteFalso.contrasenaMaria,
+      );
+      await tester.pump();
+      if (alConfirmar != null) api.fallas['yo'] = alConfirmar;
+      await tocar(tester, 'Eliminar cuenta');
+      return (api, almacen);
+    }
+
+    void sinRastro(AlmacenMemoria almacen) {
+      expect(enEntrar, findsOneWidget);
+      expect(find.textContaining('venció'), findsNothing);
+      expect(almacen.token, isNull);
+      expect(almacen.celular, isNull);
+    }
+
+    testWidgets('si se eliminó, sale y no queda nada', (tester) async {
+      final (_, almacen) = await eliminar(tester, seElimina: true);
+      sinRastro(almacen);
+    });
+
+    testWidgets('si la cuenta sigue, lo dice y conserva la sesión', (
+      tester,
+    ) async {
+      final (_, almacen) = await eliminar(tester, seElimina: false);
+      expect(
+        find.text('Sin conexión. Reintenta cuando tengas señal.'),
+        findsOneWidget,
+      );
+      expect(almacen.token, isNotNull);
+      expect(almacen.celular, isNotNull);
+    });
+
+    testWidgets('sin saberlo lo dice, y al reintentar no "vence" la sesión', (
+      tester,
+    ) async {
+      final (api, almacen) = await eliminar(
+        tester,
+        seElimina: true,
+        alConfirmar: error(0, ErrorApi.sinConexionCodigo),
+      );
+      expect(
+        find.text(
+          'No sabemos si tu cuenta se eliminó. Reintenta cuando tengas señal.',
+        ),
+        findsOneWidget,
+      );
+      expect(almacen.celular, isNull);
+      // Ya sin cuenta, la API contesta 401.
+      api
+        ..respuestaPerdida = null
+        ..fallas['eliminarCuenta'] = error(401, 'NO_AUTENTICADO');
+      await tocar(tester, 'Eliminar cuenta');
+      sinRastro(almacen);
+    });
+
+    testWidgets('el 401 de otra petición tampoco se anuncia como vencida', (
+      tester,
+    ) async {
+      final (api, almacen) = await eliminar(
+        tester,
+        seElimina: true,
+        alConfirmar: error(500, 'ERROR'),
+      );
+      api.alNoAutorizado!(error(401, 'NO_AUTENTICADO'));
+      await tester.pumpAndSettle();
+      sinRastro(almacen);
+    });
+  });
+
+  testWidgets('el lector puede tocar todos los botones del Perfil', (
+    tester,
+  ) async {
+    await abrirApp(tester, alto: 1600);
+    await entrarComoMaria(tester);
+    await tocar(tester, 'Perfil');
+    expect(botonesSeTocan(tester), greaterThan(6));
+  });
+
   group('cambiar la contraseña', () {
     const guardar = 'Guardar contraseña';
 
@@ -459,7 +556,10 @@ void main() {
       api.sinConexion = true;
       await tocarEn(tester, find.text(guardar));
       expect(
-        find.text('Sin conexión. Reintenta cuando tengas señal.'),
+        find.text(
+          'Sin conexión. Reintenta cuando tengas señal. Puede que ya se haya '
+          'cambiado; prueba con la nueva.',
+        ),
         findsOneWidget,
       );
       api

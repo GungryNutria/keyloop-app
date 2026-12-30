@@ -140,15 +140,15 @@ String? loQueDebeElTag(
 }
 
 /// La tarjeta "Tu casa …", que solo sale si la casa debe.
-String fraseDeLaCasa(ConceptoAdeudo c, {bool enLinea = false}) => switch (c
-    .estadoCobranza) {
+String fraseDeLaCasa(
+  ConceptoAdeudo c, {
+  bool enLinea = false,
+}) => switch (c.estadoCobranza) {
   EstadoCobranza.suspender =>
     'Tus TAGs no abren la pluma hasta que pagues la cuota de la casa.',
   EstadoCobranza.moroso =>
     '${avisoDePago(c) ?? (enLinea ? 'Paga la cuota de la casa' : 'Paga en la caja')}.',
-  EstadoCobranza.sinPago ||
-  EstadoCobranza.ok ||
-  EstadoCobranza.avisar =>
+  EstadoCobranza.sinPago || EstadoCobranza.ok || EstadoCobranza.avisar =>
     enLinea ? 'Aún no tiene pagos.' : 'Aún no tiene pagos. Acércate a la caja.',
 };
 

@@ -621,6 +621,15 @@ void main() {
       semantica.dispose();
     });
 
+    testWidgets('el lector puede tocar todos los botones', (tester) async {
+      await abrirApp(tester, alto: 1600);
+      expect(botonesSeTocan(tester), greaterThan(0));
+      await entrarComoAna(tester);
+      expect(botonesSeTocan(tester), greaterThan(5));
+      await tocar(tester, '1000 0003');
+      expect(botonesSeTocan(tester), greaterThan(2));
+    });
+
     testWidgets('cada estado tiene su ícono, además del color', (tester) async {
       final api = ClienteFalso()
         ..tags = [

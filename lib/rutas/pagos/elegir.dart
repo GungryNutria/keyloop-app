@@ -99,10 +99,7 @@ class _BloqueTag extends StatelessWidget {
           children: [
             Subtitulo(['TAG ${numeroEnTexto(t.numero)}', ?marca].join(' · ')),
             Etiqueta(
-              etiquetaDeCobranza(
-                t.estadoCobranza,
-                suspendido: tag?.suspendido,
-              ),
+              etiquetaDeCobranza(t.estadoCobranza, suspendido: tag?.suspendido),
             ),
           ],
         ),
@@ -152,11 +149,7 @@ class _BloqueTag extends StatelessWidget {
           )
         else ...[
           if (t.mensual.centavos case final centavos?)
-            RenglonDeMonto(
-              'Mensualidad',
-              detalle: detalle,
-              centavos: centavos,
-            ),
+            RenglonDeMonto('Mensualidad', detalle: detalle, centavos: centavos),
           Text(
             'La anualidad en línea es solo para TAGs de residentes; este se paga '
             'mes a mes.',

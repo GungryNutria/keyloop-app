@@ -177,25 +177,25 @@ class _PagarPantallaState extends State<PagarPantalla> with GeneraReferencia {
     return PopScope(
       canPop: !creando,
       child: Scaffold(
-      appBar: barraAtras(
-        context,
-        adelanta ? 'Adelantar tu pago' : 'Pagar en línea',
-        puedeVolver: !creando,
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          Tk.lg,
-          Tk.lg,
-          Tk.lg,
-          Tk.xl + MediaQuery.paddingOf(context).bottom,
+        appBar: barraAtras(
+          context,
+          adelanta ? 'Adelantar tu pago' : 'Pagar en línea',
+          puedeVolver: !creando,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: Tk.md,
-          children: a == null ? [_sinCuenta()] : _cuenta(a),
+        body: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            Tk.lg,
+            Tk.lg,
+            Tk.lg,
+            Tk.xl + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Tk.md,
+            children: a == null ? [_sinCuenta()] : _cuenta(a),
+          ),
         ),
       ),
-    ),
     );
   }
 

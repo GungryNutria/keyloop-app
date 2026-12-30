@@ -252,7 +252,8 @@ class TarjetaCasa extends StatelessWidget {
       padding: const EdgeInsets.all(Tk.lg),
       child: Text(
         fraseDeLaCasa(concepto, enLinea: enLinea),
-        style: Estilos.cuerpo),
+        style: Estilos.cuerpo,
+      ),
     ),
   );
 }

@@ -114,9 +114,8 @@ class _DialogoState extends State<_Dialogo> {
           Theme(
             data: Theme.of(context).copyWith(
               filledButtonTheme: FilledButtonThemeData(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Tk.error,
-                ).merge(Theme.of(context).filledButtonTheme.style),
+                style: FilledButton.styleFrom(backgroundColor: Tk.error)
+                    .merge(Theme.of(context).filledButtonTheme.style),
               ),
             ),
             child: BotonPrincipal(

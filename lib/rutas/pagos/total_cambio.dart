@@ -24,13 +24,8 @@ Future<bool?> confirmarTotal(
 }) => showDialog<bool>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _TotalCambio(
-    api: api,
-    id: id,
-    antes: antes,
-    ahora: ahora,
-    cargo: cargo,
-  ),
+  builder: (_) =>
+      _TotalCambio(api: api, id: id, antes: antes, ahora: ahora, cargo: cargo),
 );
 
 class _TotalCambio extends StatefulWidget {

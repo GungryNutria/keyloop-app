@@ -1,7 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyloop_app/config.dart';
 
 void main() {
+  test('la versión que muestra el Perfil es la de pubspec.yaml', () {
+    final linea = File('pubspec.yaml')
+        .readAsLinesSync()
+        .firstWhere((l) => l.startsWith('version: '));
+    final [numero, compilacion] = linea.substring(9).trim().split('+');
+    expect(Config.versionApp, '$numero ($compilacion)');
+  });
+
   test('por omisión apunta a dev', () {
     expect(Config.apiUrl, 'https://keyloop-dev.mejsoftware.com');
   });

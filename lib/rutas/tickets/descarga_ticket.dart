@@ -12,6 +12,9 @@ import '../../tema/tema.dart';
 
 enum AccionTicket { ver, compartir }
 
+/// Solo se abre el último PDF que se pidió, sea del ticket que sea.
+int _ultimo = 0;
+
 /// Descarga el PDF de un ticket y lo abre o lo comparte. Lo usan la lista de tickets y
 /// el pago aplicado.
 mixin DescargaTicket<T extends StatefulWidget> on State<T> {
@@ -26,6 +29,8 @@ mixin DescargaTicket<T extends StatefulWidget> on State<T> {
 
   Future<void> descargar(AccionTicket accion, String id, int? folio) async {
     final titular = sesion.yo?.titularActivoId;
+    final token = sesion.token;
+    final mio = ++_ultimo;
     setState(() {
       enCurso = accion;
       _error = null;
@@ -35,14 +40,21 @@ mixin DescargaTicket<T extends StatefulWidget> on State<T> {
     var sinVisor = false;
     try {
       final pdf = await api.ticketPdf(id);
-      // Si ya salió, cambió de titular o se fue a otra pantalla, el PDF ni se escribe.
-      if (mounted &&
+      // Si ya salió, cambió de titular, se fue a otra pantalla o pidió otro ticket, el
+      // PDF ni se escribe.
+      bool vigente() =>
+          mounted &&
+          mio == _ultimo &&
           sigueAbierta &&
           TickerMode.valuesOf(context).enabled &&
-          sesion.yo?.titularActivoId == titular) {
-        final nombre = folio == null ? 'ticket.pdf' : 'ticket-$folio.pdf';
-        sinVisor = accion == AccionTicket.ver && !await visor.ver(pdf, nombre);
-        if (sinVisor || accion == AccionTicket.compartir) {
+          sesion.token == token &&
+          sesion.yo?.titularActivoId == titular;
+      final nombre = folio == null ? 'ticket.pdf' : 'ticket-$folio.pdf';
+      if (vigente()) {
+        final ver = accion == AccionTicket.ver;
+        final abierto = ver && await visor.ver(pdf, nombre);
+        if (!abierto && vigente()) {
+          sinVisor = ver;
           await visor.compartir(pdf, nombre);
         }
       }
