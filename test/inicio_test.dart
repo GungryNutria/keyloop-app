@@ -239,15 +239,12 @@ void main() {
       expect(_enAdeudo('Otro cargo'), findsOneWidget);
     });
 
-    testWidgets('sin pago en línea dice caja, y no se pregunta a la API', (
-      tester,
-    ) async {
+    testWidgets('sin pago en línea dice caja', (tester) async {
       final api = ClienteFalso();
       await abrirApp(tester, api: api);
       await entrarComoMaria(tester);
       expect(_enAdeudo('Para pagar, acércate a la caja.'), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
-      expect(api.llamadas, isNot(contains('aPagar')));
     });
 
     testWidgets('falta un dato: el aviso abre Completar', (tester) async {
@@ -340,7 +337,7 @@ void main() {
       expect(find.text('Estás al corriente.'), findsOneWidget);
     });
 
-    testWidgets('jalar vuelve a pedir los dos bloques', (tester) async {
+    testWidgets('jalar vuelve a pedir todo', (tester) async {
       final api = ClienteFalso();
       await abrirApp(tester, api: api);
       await entrarComoMaria(tester);
@@ -348,7 +345,7 @@ void main() {
         ..llamadas.clear()
         ..loQueDebe = _enRevision;
       await _jalar(tester, 'Hola, María');
-      expect(api.llamadas, unorderedEquals(['inicio', 'adeudo']));
+      expect(api.llamadas, unorderedEquals(['inicio', 'adeudo', 'aPagar']));
       expect(find.text('TAG 1000\u00A00002 en revisión'), findsOneWidget);
     });
 

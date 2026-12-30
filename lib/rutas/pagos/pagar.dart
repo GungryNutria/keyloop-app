@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/modelos.dart';
 import '../../api/modelos_pagos.dart';
+import '../../comun/al_volver.dart';
 import '../../comun/barra.dart';
 import '../../comun/boton_principal.dart';
 import '../../comun/esqueleto.dart';
@@ -40,7 +41,8 @@ class PagarPantalla extends StatefulWidget {
   State<PagarPantalla> createState() => _PagarPantallaState();
 }
 
-class _PagarPantallaState extends State<PagarPantalla> with GeneraReferencia {
+class _PagarPantallaState extends State<PagarPantalla>
+    with GeneraReferencia, AlVolver {
   @override
   Sesion get sesion => widget.sesion;
   @override
@@ -77,6 +79,9 @@ class _PagarPantallaState extends State<PagarPantalla> with GeneraReferencia {
     datos.removeListener(_recargar);
     super.dispose();
   }
+
+  @override
+  void alVolver() => _recargar();
 
   void _recargar() {
     // Al generar, quien crea la referencia decide a dónde se va.

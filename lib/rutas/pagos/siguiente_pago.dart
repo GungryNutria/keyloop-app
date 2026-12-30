@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/modelos.dart';
 import '../../api/modelos_pagos.dart';
+import '../../comun/al_volver.dart';
 import '../../comun/boton_principal.dart';
 import '../../comun/carga.dart';
 import '../../comun/esqueleto.dart';
@@ -36,7 +37,8 @@ class SiguientePago extends StatefulWidget {
   State<SiguientePago> createState() => _SiguientePagoState();
 }
 
-class _SiguientePagoState extends State<SiguientePago> with GeneraReferencia {
+class _SiguientePagoState extends State<SiguientePago>
+    with GeneraReferencia, AlVolver {
   @override
   Sesion get sesion => widget.sesion;
   @override
@@ -72,14 +74,27 @@ class _SiguientePagoState extends State<SiguientePago> with GeneraReferencia {
   /// Falló al actualizar: lo que se ve ya no vale para pagar.
   ErrorApi? _error;
 
+  /// Se está actualizando: lo que se ve puede ser de hace horas.
+  bool _recargando = false;
+  int _turno = 0;
+
+  @override
+  void alVolver() => _recargar();
+
   Future<void> _recargar() async {
     if (saliendo || creando) return;
+    final mio = ++_turno;
     setState(() {
       aviso = null;
       _error = null;
+      _recargando = true;
     });
     final fallo = await _vista.recargar();
-    if (mounted && fallo != null) setState(() => _error = fallo);
+    if (!mounted || mio != _turno) return;
+    setState(() {
+      _error = fallo;
+      _recargando = false;
+    });
   }
 
   @override
@@ -153,7 +168,7 @@ class _SiguientePagoState extends State<SiguientePago> with GeneraReferencia {
             'Generar referencia del pago ${g.numero}',
             icono: iconoSpei,
             ocupado: creando,
-            alTocar: e != null || (aviso?.bloquea ?? false)
+            alTocar: _recargando || e != null || (aviso?.bloquea ?? false)
                 ? null
                 : () => generar(a, null),
           ),

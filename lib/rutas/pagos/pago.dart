@@ -70,6 +70,14 @@ class _PagoPantallaState extends State<PagoPantalla> {
   late final AppLifecycleListener _ciclo;
   final _titulo = GlobalKey();
 
+  /// Desde cuándo se ve «Preparando tu referencia…», con el reloj de este teléfono.
+  DateTime? _preparandoDesde;
+
+  /// Pasó un minuto: se consulta menos y se ofrece salir.
+  bool get _tarda =>
+      _desenlace == Desenlace.preparando &&
+      ahora().difference(_preparandoDesde!) >= const Duration(minutes: 1);
+
   /// Lo mínimo que se ve «Revisando tu pago…», para que se alcance a leer.
   static const _minimoRevisando = Duration(milliseconds: 600);
 
@@ -148,6 +156,7 @@ class _PagoPantallaState extends State<PagoPantalla> {
     final antes = _desenlace;
     setState(() {
       _pago = nuevo;
+      _preparandoDesde ??= ahora();
       _revisado = ahora();
       _revisando = false;
       _error = null;
@@ -169,7 +178,7 @@ class _PagoPantallaState extends State<PagoPantalla> {
 
   void _programar() {
     _siguiente?.cancel();
-    final cada = _desenlace?.consulta;
+    final cada = _tarda ? Desenlace.esperando.consulta : _desenlace?.consulta;
     if (cada == null || _enFondo || _preguntando) return;
     _siguiente = Timer(cada, _consultar);
   }
@@ -234,6 +243,7 @@ class _PagoPantallaState extends State<PagoPantalla> {
                   sesion: widget.sesion,
                   datos: widget.datos,
                   visor: widget.visor,
+                  tarda: _tarda,
                   ocupado: _ocupado,
                   alOcuparse: (si) => setState(() => _ocupado = si),
                 ),

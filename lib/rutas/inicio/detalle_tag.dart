@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/modelos.dart';
 import '../../api/modelos_pagos.dart';
+import '../../comun/al_volver.dart';
 import '../../comun/barra.dart';
 import '../../comun/carga.dart';
 import '../../comun/falta_dato.dart';
@@ -27,7 +28,7 @@ class DetalleTagPantalla extends StatefulWidget {
 }
 
 class _DetalleTagPantallaState extends State<DetalleTagPantalla>
-    with ConCargadores {
+    with ConCargadores, AlVolver {
   late final _tag = Cargador<TagDetalle>(() => widget.datos.api.tag(widget.id));
   late final _adeudo = Cargador<Adeudo>(
     () => _pidiendo = widget.datos.api.adeudo(),
@@ -36,7 +37,7 @@ class _DetalleTagPantallaState extends State<DetalleTagPantalla>
     // Solo se pregunta cómo pagar si este TAG debe.
     final suyo = (await _pidiendo).conceptos.any((c) => c.tagId == widget.id);
     final api = widget.datos.api;
-    return suyo ? pedirOferta(api, api.inicio()) : const OfertaNada();
+    return suyo ? pedirOferta(api, api.inicio) : const OfertaNada();
   });
   late Future<Adeudo> _pidiendo;
 
@@ -46,6 +47,9 @@ class _DetalleTagPantallaState extends State<DetalleTagPantalla>
 
   @override
   Listenable get recargarCon => widget.datos;
+
+  @override
+  void alVolver() => recargar();
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

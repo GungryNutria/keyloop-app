@@ -13,8 +13,8 @@ import 'genera_referencia.dart';
 import 'oferta.dart';
 import 'piezas_pago.dart';
 
-/// Cómo se paga, en Inicio y en el detalle de un TAG que debe. Si no se sabe si hay
-/// pago en línea, dice la caja: siempre recibe el pago.
+/// Cómo se paga, en Inicio y en el detalle de un TAG que debe. Si no se sabe, lo dice y
+/// no manda a la caja: puede haber una referencia abierta.
 class ComoPagar extends StatelessWidget {
   const ComoPagar({super.key, required this.oferta, required this.debe});
   final Cargador<Oferta> oferta;
@@ -33,11 +33,18 @@ class ComoPagar extends StatelessWidget {
 
   Widget? _contenido(BuildContext context) {
     final o = oferta.datos;
-    if (o == null && oferta.error == null) {
-      return const EsqueletoDemorado(child: Esqueleto(alto: 48));
+    if (o == null) {
+      return switch (oferta.error) {
+        null => const EsqueletoDemorado(child: Esqueleto(alto: 48)),
+        final e => ErrorDeBloque(
+          error: e,
+          texto: 'No pudimos consultar cómo puedes pagar. Reintenta.',
+          alReintentar: oferta.recargar,
+        ),
+      };
     }
     void pagar() => context.push(rutaPagar());
-    return switch (o ?? const OfertaCaja()) {
+    return switch (o) {
       OfertaCaja(:final titulo, :final texto) =>
         debe || titulo != null || texto != null
             ? AyudaDeCaja(

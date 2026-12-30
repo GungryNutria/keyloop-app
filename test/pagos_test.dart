@@ -21,6 +21,9 @@ class _Api extends ClienteFalso {
     pagosEnLinea = true;
   }
   Completer<void>? alCrear, alCancelar, alConsultar, alCalcular;
+
+  /// Cuántas consultas del pago se quedan sin red.
+  int alConsultarFalla = 0;
   ErrorApi? crearPerdido, cancelarPerdido;
   APagar? otraCuenta;
 
@@ -51,6 +54,7 @@ class _Api extends ClienteFalso {
   @override
   Future<PagoEnLinea> pago(String id) async {
     final p = await super.pago(id);
+    if (alConsultarFalla-- > 0) throw _sinRed;
     await alConsultar?.future;
     return p;
   }
@@ -129,6 +133,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Sesion sesionDe(WidgetTester tester) =>
+      find.byType(PagoPantalla).evaluate().isNotEmpty
+      ? tester.widget<PagoPantalla>(find.byType(PagoPantalla)).sesion
+      : tester.widget<PagarPantalla>(find.byType(PagarPantalla)).sesion;
+
+  void alFondo(WidgetTester tester) {
+    for (final e in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(e);
+    }
+  }
+
+  void alFrente(WidgetTester tester) {
+    for (final e in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(e);
+    }
+  }
+
   Finder opcion(String titulo, int i) => find.text(titulo).at(i);
 
   bool puedeGenerar(WidgetTester tester) => habilitado(tester, _generar);
@@ -160,19 +189,84 @@ void main() {
     for (final (codigo, texto) in [
       ('TOPE_EXCEDIDO', 'Mensaje de la API.'),
       ('PAGO_EN_LINEA_NO_DISPONIBLE', 'Mensaje de la API.'),
-      ('ERROR', 'Para pagar, acércate a la caja.'),
     ]) {
       testWidgets('$codigo: no hay botón que falle y se dice la caja', (
         tester,
       ) async {
-        final api = _Api()
-          ..fallas['aPagar'] = error(codigo == 'ERROR' ? 500 : 422, codigo);
+        final api = _Api()..fallas['aPagar'] = error(422, codigo);
         await abrir(tester, api);
         await entrarComoMaria(tester);
         expect(find.text(texto), findsOneWidget);
         expect(find.text('Pagar en línea'), findsNothing);
       });
     }
+
+    testWidgets('si no contesta no manda a la caja, y se puede reintentar', (
+      tester,
+    ) async {
+      final api = _Api()..fallas['aPagar'] = error(500, 'ERROR');
+      await abrir(tester, api);
+      await entrarComoMaria(tester);
+      expect(
+        find.text('No pudimos consultar cómo puedes pagar. Reintenta.'),
+        findsOneWidget,
+      );
+      expect(find.text('Para pagar, acércate a la caja.'), findsNothing);
+      await tocarEn(tester, find.text('Reintentar'));
+      expect(find.text('Pagar en línea'), findsOneWidget);
+    });
+
+    testWidgets('si la privada apaga los pagos, la referencia abierta sigue', (
+      tester,
+    ) async {
+      final api = _Api();
+      await irALaReferencia(tester, api);
+      api.pagosEnLinea = false;
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      alFondo(tester);
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      await tocarEn(tester, find.text('Ver datos para transferir'));
+      expect(_esReferencia, findsOneWidget);
+      // Y sin nada abierto, la caja de siempre.
+      api.resolver('pago-1', EstadoPago.expirado);
+      await consultar(tester);
+      await tocarEn(tester, find.text('Ir a Inicio'));
+      expect(find.text('Para pagar, acércate a la caja.'), findsOneWidget);
+    });
+
+    testWidgets('si el pago se aplica con la app en segundo plano, Inicio al '
+        'volver está al día', (tester) async {
+      final api = _Api();
+      await irALaReferencia(tester, api);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Esperando tu transferencia'), findsOneWidget);
+      alFondo(tester);
+      await tester.pump(const Duration(hours: 3));
+      api.resolver('pago-1', EstadoPago.aplicado);
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Esperando tu transferencia'), findsNothing);
+      expect(find.text('Estás al corriente.'), findsOneWidget);
+    });
+
+    testWidgets('si al tocar Pagar ya hay un pago abierto, se va a ese', (
+      tester,
+    ) async {
+      final api = _Api();
+      await abrir(tester, api);
+      await entrarComoMaria(tester);
+      // Se creó en el portal con Inicio a la vista.
+      await api.crearPago(
+        llave: 'portal',
+        versionTerminos: api.vigentes.terminos.version,
+      );
+      await tocarEn(tester, find.text('Pagar en línea'));
+      expect(_esReferencia, findsOneWidget);
+      expect(find.byType(PagarPantalla), findsNothing);
+    });
 
     testWidgets('al reabrir la app con un pago en curso se llega a sus datos', (
       tester,
@@ -339,6 +433,78 @@ void main() {
       },
     );
 
+    testWidgets('la llave también cambia con la versión y con la ficha', (
+      tester,
+    ) async {
+      final api = _Api();
+      await irAPagar(tester, api);
+      final sesion = sesionDe(tester);
+      Yo con({required String version, required String titular}) => Yo(
+        celular: sesion.yo!.celular,
+        titulares: sesion.yo!.titulares,
+        titularActivoId: titular,
+        avisoPrivacidad: sesion.yo!.avisoPrivacidad,
+        terminos: EstadoDocumento(vigente: version, aceptado: true),
+      );
+      Future<void> intentar() async {
+        api.fallas['crearPago'] = _sinRed;
+        await tocarEn(tester, find.text(_generar));
+      }
+
+      await intentar();
+      sesion.yo = con(version: 'v2', titular: 'tit-maria');
+      await intentar();
+      sesion.yo = con(version: 'v2', titular: 'tit-otro');
+      await intentar();
+      await intentar();
+      final [a, b, c, d] = [for (final x in api.creaciones) x.llave];
+      expect({a, b, c}, hasLength(3));
+      expect(d, c);
+    });
+
+    testWidgets('al volver tras horas se ve la cuenta de ahora, aunque sume '
+        'lo mismo', (tester) async {
+      Adeudo de(String mes) => Adeudo(
+        conceptos: [
+          ConceptoAdeudo(
+            tipo: TipoConcepto.mensual,
+            tagId: 'tag-10000001',
+            numero: '10000001',
+            desdeMes: mes,
+            hastaMes: mes,
+            meses: 1,
+            estadoCobranza: EstadoCobranza.moroso,
+            precioUnitarioCentavos: 50000,
+            importeCentavos: 50000,
+          ),
+        ],
+        subtotalCentavos: 50000,
+        ivaCentavos: 0,
+        totalCentavos: 50000,
+      );
+      final api = _Api()
+        ..ofreceAnualidad = false
+        ..loQueDebe = de('2026-12');
+      await irAPagar(tester, api);
+      expect(find.textContaining('dic 2026'), findsWidgets);
+      alFondo(tester);
+      await tester.pump(const Duration(hours: 5));
+      api
+        ..loQueDebe = de('2027-01')
+        ..alCalcular = Completer();
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      // Con la cuenta de antes no se genera.
+      expect(puedeGenerar(tester), isFalse);
+      api.alCalcular!.complete();
+      api.alCalcular = null;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('dic 2026'), findsNothing);
+      expect(find.textContaining('ene 2027'), findsWidgets);
+      expect(find.text(r'$506.00'), findsOneWidget);
+      expect(puedeGenerar(tester), isTrue);
+    });
+
     testWidgets('con una respuesta definitiva la llave se renueva', (
       tester,
     ) async {
@@ -387,6 +553,69 @@ void main() {
         await generar(tester);
         await tocarEn(tester, find.text(r'Seguir con $2,009.00'));
         expect(find.text(r'Transfiere $2,009.00'), findsOneWidget);
+      });
+
+      testWidgets('si ya se pagó, cancelar lleva a «Pago aplicado»', (
+        tester,
+      ) async {
+        final api = await generar(tester);
+        api.resolver('pago-1', EstadoPago.aplicado);
+        await tocarEn(tester, find.text('Cancelar este pago'));
+        expect(find.text('Pago aplicado'), findsOneWidget);
+        expect(find.textContaining('Cancelaste'), findsNothing);
+        expect(find.byType(PagarPantalla), findsNothing);
+      });
+
+      testWidgets('si ya no se podía y no se supo cómo quedó, se consulta', (
+        tester,
+      ) async {
+        final api = await generar(tester);
+        api.resolver('pago-1', EstadoPago.aplicado);
+        api.alConsultarFalla = 1;
+        await tocarEn(tester, find.text('Cancelar este pago'));
+        expect(api.veces('pago'), 2);
+        expect(find.text('Pago aplicado'), findsOneWidget);
+        expect(find.byType(PagarPantalla), findsNothing);
+      });
+
+      testWidgets('respuesta perdida: solo dice cancelado si la API lo dice', (
+        tester,
+      ) async {
+        final api = await generar(tester);
+        api
+          ..cancelarPerdido = _sinRed
+          ..alConsultarFalla = 1;
+        await tocarEn(tester, find.text('Cancelar este pago'));
+        // No se supo: se queda preguntando.
+        expect(find.text('El total cambió'), findsOneWidget);
+        expect(find.text('No pudimos cancelarla. Reintenta.'), findsOneWidget);
+        await tocarEn(tester, find.text('Cancelar este pago'));
+        expect(find.text('El total cambió'), findsNothing);
+        expect(find.byType(PagarPantalla), findsOneWidget);
+      });
+
+      testWidgets('respuesta perdida y el dinero ya había llegado', (
+        tester,
+      ) async {
+        final api = await generar(tester);
+        api.fallas['cancelarPago'] = _sinRed;
+        api.resolver('pago-1', EstadoPago.aplicado);
+        await tocarEn(tester, find.text('Cancelar este pago'));
+        expect(find.text('Pago aplicado'), findsOneWidget);
+      });
+
+      testWidgets('si al elegir ya es otra sesión, no se ve el pago', (
+        tester,
+      ) async {
+        await generar(tester);
+        sesionDe(tester).token = 'otra';
+        await tocarEn(tester, find.text(r'Seguir con $2,009.00'));
+        expect(find.byType(PagoPantalla), findsNothing);
+      });
+
+      testWidgets('el lector puede tocar las dos opciones', (tester) async {
+        await generar(tester);
+        expect(botonesSeTocan(tester), 2);
       });
 
       testWidgets('cancelar se queda en Pagar con la cuenta nueva', (
@@ -465,6 +694,24 @@ void main() {
       api.alCrear!.complete();
       await tester.pumpAndSettle();
       expect(find.byType(PagoPantalla), findsNothing);
+    });
+
+    testWidgets('respuesta perdida y ya es otra sesión: no pregunta por ella', (
+      tester,
+    ) async {
+      final api = _Api()
+        ..alCrear = Completer()
+        ..crearPerdido = _sinRed;
+      await irAPagar(tester, api);
+      final n = api.veces('aPagar');
+      await tester.ensureVisible(find.text(_generar));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_generar));
+      await tester.pump();
+      sesionDe(tester).token = 'otra';
+      api.alCrear!.complete();
+      await tester.pumpAndSettle();
+      expect(api.veces('aPagar'), n);
     });
 
     testWidgets('si cambia la ficha al crear, no se ve el pago de la otra', (
@@ -676,6 +923,21 @@ void main() {
       expect(find.text('Demo Sur'), findsOneWidget);
     });
 
+    testWidgets('si al contestar ya es otra sesión, no se aplica', (
+      tester,
+    ) async {
+      final api = _Api();
+      await irALaReferencia(tester, api);
+      api
+        ..resolver('pago-1', EstadoPago.aplicado)
+        ..alConsultar = Completer();
+      await tester.pump(const Duration(seconds: 30));
+      sesionDe(tester).token = 'otra';
+      api.alConsultar!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Pago aplicado'), findsNothing);
+    });
+
     testWidgets('si la sesión vence mientras consulta, sale sin el pago', (
       tester,
     ) async {
@@ -715,6 +977,48 @@ void main() {
       await tocar(tester, 'No, conservarla');
       expect(api.llamadas, isNot(contains('cancelarPago')));
       expect(_esReferencia, findsOneWidget);
+    });
+
+    testWidgets('con el diálogo abierto nada cambia la pantalla de abajo', (
+      tester,
+    ) async {
+      final api = _Api();
+      await irALaReferencia(tester, api);
+      api
+        ..resolver('pago-1', EstadoPago.aplicado)
+        ..alConsultar = Completer();
+      await tester.ensureVisible(find.text('Cancelar referencia'));
+      await tester.pump(const Duration(seconds: 30));
+      final n = api.veces('pago');
+      await tester.tap(find.text('Cancelar referencia'));
+      await tester.pumpAndSettle();
+      api.alConsultar!.complete();
+      api.alConsultar = null;
+      await tester.pumpAndSettle();
+      expect(find.text('Pago aplicado'), findsNothing);
+      // Ir al banco y volver con el diálogo abierto tampoco consulta.
+      alFondo(tester);
+      alFrente(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(api.veces('pago'), n);
+      expect(find.text('Pago aplicado'), findsNothing);
+      await tocar(tester, 'No, conservarla');
+      expect(find.text('Pago aplicado'), findsOneWidget);
+    });
+
+    testWidgets('si al cancelar ya es otra sesión, no se aplica', (
+      tester,
+    ) async {
+      final api = _Api()..alCancelar = Completer();
+      await irALaReferencia(tester, api);
+      await abrirDialogo(tester);
+      await tester.tap(find.text('Sí, cancelar'));
+      await tester.pump();
+      sesionDe(tester).token = 'otra';
+      api.alCancelar!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Cancelaste la referencia'), findsNothing);
     });
 
     testWidgets('mientras cancela no se sale; después queda cancelada', (
@@ -910,8 +1214,19 @@ void main() {
       api.alCrear!.complete();
       await tester.pumpAndSettle();
       expect(find.text('Preparando tu referencia…'), findsOneWidget);
+      expect(find.text('Ir a Inicio'), findsNothing);
+
+      // Tras un minuto se consulta cada 30 s y se puede salir.
+      for (var i = 0; i < 21; i++) {
+        await tester.pump(const Duration(seconds: 3));
+      }
+      expect(find.text('Ir a Inicio'), findsOneWidget);
+      final n = api.veces('pago');
+      await tester.pump(const Duration(seconds: 25));
+      expect(api.veces('pago'), n);
+
       api.pagos['pago-1'] = listo;
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(_esReferencia, findsOneWidget);
     });
@@ -987,6 +1302,24 @@ void main() {
       api.alCrear!.complete();
       await tester.pumpAndSettle();
       expect(find.text(r'Transfiere $1,506.00'), findsOneWidget);
+    });
+
+    testWidgets('al volver no se genera hasta tener la cuenta de ahora', (
+      tester,
+    ) async {
+      final api = await pagarElPrimero(tester);
+      final n = api.veces('pago');
+      alFondo(tester);
+      await tester.pump(const Duration(hours: 5));
+      api.alCalcular = Completer();
+      alFrente(tester);
+      await tester.pumpAndSettle();
+      expect(habilitado(tester, boton), isFalse);
+      api.alCalcular!.complete();
+      api.alCalcular = null;
+      await tester.pumpAndSettle();
+      expect(habilitado(tester, boton), isTrue);
+      expect(api.veces('pago'), n, reason: 'El pago 1 ya se resolvió.');
     });
 
     testWidgets('si se pierde la respuesta, encuentra el segundo pago', (
@@ -1105,6 +1438,12 @@ void main() {
           await consultar(tester);
           expect(_esReferencia, findsNothing, reason: '$estado');
           expect(tester.takeException(), isNull, reason: '$estado');
+          // Mientras se prepara solo está la flecha.
+          expect(
+            botonesSeTocan(tester),
+            greaterThan(estado == EstadoPago.creando ? 0 : 1),
+            reason: '$estado $motivo',
+          );
         }
       });
 

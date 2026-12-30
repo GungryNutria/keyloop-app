@@ -85,18 +85,33 @@ Oferta ofertaDe(APagar a) {
   );
 }
 
-/// Pregunta a la API solo si la privada tiene pagos en línea. Un "no" de la API es una
-/// oferta; si no contesta, lanza su [ErrorApi].
-Future<Oferta> pedirOferta(ApiResidente api, Future<Inicio> inicio) async {
-  if (!(await inicio).pagosEnLinea) return const OfertaCaja();
+/// Pregunta siempre a la API, también si la privada apagó los pagos en línea: puede
+/// haber una referencia abierta. Un "no" de la API es una oferta; si no contesta, lanza
+/// su [ErrorApi]. [inicio] dice si la privada los tiene; solo se pide si hace falta.
+Future<Oferta> pedirOferta(
+  ApiResidente api,
+  Future<Inicio> Function() inicio,
+) async {
   try {
     return ofertaDe(await api.aPagar());
   } on ErrorApi catch (e) {
     return switch (e.codigo) {
       'NADA_QUE_PAGAR' => const OfertaNada(),
-      'TOPE_EXCEDIDO' ||
-      'PAGO_EN_LINEA_NO_DISPONIBLE' => OfertaCaja(texto: e.mensaje),
+      'TOPE_EXCEDIDO' => OfertaCaja(texto: e.mensaje),
+      // Donde nunca hubo pago en línea no se dice que "no está disponible".
+      'PAGO_EN_LINEA_NO_DISPONIBLE' =>
+        await _tienePagos(inicio)
+            ? OfertaCaja(texto: e.mensaje)
+            : const OfertaCaja(),
       _ => throw e,
     };
+  }
+}
+
+Future<bool> _tienePagos(Future<Inicio> Function() inicio) async {
+  try {
+    return (await inicio()).pagosEnLinea;
+  } on ErrorApi {
+    return false;
   }
 }

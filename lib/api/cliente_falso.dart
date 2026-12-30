@@ -579,7 +579,6 @@ class ClienteFalso implements ApiResidente {
   }
 
   APagar _aPagar(_Cuenta c, List<String>? anual) {
-    if (!pagosEnLinea) throw _sinPagosEnLinea;
     if (_abierto(c) case final p?) {
       return APagar(
         periodo: '2026-12',
@@ -600,6 +599,7 @@ class ClienteFalso implements ApiResidente {
         ),
       );
     }
+    if (!pagosEnLinea) throw _sinPagosEnLinea;
     final debe = _adeudo(c).conceptos;
     if (debe.isEmpty) throw _nadaQuePagar;
     // Una división a medias conserva su elección y su numeración.

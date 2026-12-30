@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/cliente.dart';
 import '../../api/modelos.dart';
 import '../../api/modelos_pagos.dart';
+import '../../comun/al_volver.dart';
 import '../../comun/carga.dart';
 import '../../comun/esqueleto.dart';
 import '../../comun/formato.dart';
@@ -41,13 +42,14 @@ class InicioPantalla extends StatefulWidget {
   State<InicioPantalla> createState() => _InicioPantallaState();
 }
 
-class _InicioPantallaState extends State<InicioPantalla> with ConCargadores {
+class _InicioPantallaState extends State<InicioPantalla>
+    with ConCargadores, AlVolver {
   late final _inicio = Cargador<Inicio>(
     () => _pidiendo = widget.datos.api.inicio(),
   );
   late final _adeudo = Cargador<Adeudo>(() => widget.datos.api.adeudo());
   late final _oferta = Cargador<Oferta>(
-    () => pedirOferta(widget.datos.api, _pidiendo),
+    () => pedirOferta(widget.datos.api, () => _pidiendo),
   );
 
   /// El inicio que se está pidiendo: dice si la privada tiene pagos en línea.
@@ -59,6 +61,9 @@ class _InicioPantallaState extends State<InicioPantalla> with ConCargadores {
 
   @override
   Listenable get recargarCon => widget.datos;
+
+  @override
+  void alVolver() => recargar();
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

@@ -32,7 +32,7 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 - Código, comentarios y textos en español. Los widgets se importan de `package:material_ui/material_ui.dart`, no de `package:flutter/material.dart`.
 - Estado con `ChangeNotifier`; sin librería de estado ni generación de código.
 - Todo error de la API llega a las pantallas como `ErrorApi`. Una ruta nueva se agrega en `ApiResidente`, `ClienteHttp` y `ClienteFalso`, con una prueba que verifica método, ruta y cuerpo.
-- Una pantalla con datos usa `Carga` (un bloque) o `ConCargadores` con un `Bloque` por petición (`lib/comun/carga.dart`): traen carga, error con reintento, jalar y aviso si falla al actualizar.
+- Una pantalla con datos usa `Carga` (un bloque) o `ConCargadores` con un `Bloque` por petición (`lib/comun/carga.dart`): traen carga, error con reintento, jalar y aviso si falla al actualizar. Si muestra dinero, usa también `AlVolver`: recarga al volver a primer plano, y mientras no se puede pagar.
 - Los montos salen de la API, en centavos; la app no calcula importes.
 - El token nunca va a logs ni a mensajes de error. Pruebas y capturas solo con datos ficticios.
 

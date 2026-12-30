@@ -26,6 +26,7 @@ class DesenlaceVista extends StatelessWidget {
     required this.sesion,
     required this.datos,
     required this.visor,
+    required this.tarda,
     required this.ocupado,
     required this.alOcuparse,
   });
@@ -35,6 +36,9 @@ class DesenlaceVista extends StatelessWidget {
   final Sesion sesion;
   final Datos datos;
   final VisorPdf visor;
+
+  /// Preparar la referencia lleva más de lo normal: se puede salir.
+  final bool tarda;
 
   /// Se genera la referencia del siguiente pago: no se sale mientras tanto.
   final bool ocupado;
@@ -75,6 +79,12 @@ class DesenlaceVista extends StatelessWidget {
               'Estamos generando la CLABE y la referencia de tu pago de '
               '${formatoMoneda(p.importeCentavos)}. Tarda unos segundos.',
             ),
+            if (tarda) ...[
+              const Parrafo(
+                'Está tardando más de lo normal. Puedes salir: cuando esté lista la verás en Inicio.',
+              ),
+              irAInicio,
+            ],
           ],
         );
       case Desenlace.aplicado:
