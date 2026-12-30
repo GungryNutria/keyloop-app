@@ -22,10 +22,12 @@ class _Api extends ClienteFalso {
   }
   Completer<void>? alCrear, alCancelar, alConsultar, alCalcular;
   ErrorApi? crearPerdido, cancelarPerdido;
+  APagar? otraCuenta;
 
   @override
   Future<APagar> aPagar({List<String>? anual}) async {
     final a = await super.aPagar(anual: anual);
+    if (otraCuenta case final o?) return o;
     await alCalcular?.future;
     return a;
   }
@@ -248,6 +250,25 @@ void main() {
       expect(api.creaciones.single.anual, ['tag-10000001']);
     });
 
+    testWidgets('una cuenta vieja que llega tarde no tapa la de lo elegido', (
+      tester,
+    ) async {
+      final api = _Api();
+      await irAPagar(tester, api);
+      final tarde = api.alCalcular = Completer();
+      await tester.ensureVisible(opcion('Anualidad', 0));
+      await tester.pumpAndSettle();
+      await tester.tap(opcion('Anualidad', 0));
+      await tester.pump();
+      api.alCalcular = null;
+      await tocarEn(tester, opcion('Mensualidad', 0));
+      expect(find.text(r'$2,006.00'), findsOneWidget);
+      tarde.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(r'$2,006.00'), findsOneWidget);
+      expect(find.text(r'$7,506.00'), findsNothing);
+    });
+
     testWidgets('si falla la cuenta de lo elegido no se puede generar', (
       tester,
     ) async {
@@ -425,6 +446,24 @@ void main() {
       api.alCrear!.complete();
       await tester.pumpAndSettle();
       expect(enEntrar, findsOneWidget);
+      expect(find.byType(PagoPantalla), findsNothing);
+    });
+
+    testWidgets('si al contestar ya es otra sesión, no se ve el pago', (
+      tester,
+    ) async {
+      final api = _Api()..alCrear = Completer();
+      await irAPagar(tester, api);
+      final sesion = tester
+          .widget<PagarPantalla>(find.byType(PagarPantalla))
+          .sesion;
+      await tester.ensureVisible(find.text(_generar));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_generar));
+      await tester.pump();
+      sesion.token = 'otra';
+      api.alCrear!.complete();
+      await tester.pumpAndSettle();
       expect(find.byType(PagoPantalla), findsNothing);
     });
 
@@ -1000,6 +1039,25 @@ void main() {
       expect(find.text('Pago 1 de 2 aplicado'), findsOneWidget);
       expect(find.text(boton), findsNothing);
       expect(habilitado(tester, 'Ir a Inicio'), isTrue);
+    });
+
+    testWidgets('si la cuenta ya es otra y no la división, no se ofrece', (
+      tester,
+    ) async {
+      final api = _Api()..topePorPago = 150000;
+      await irAPagar(tester, api);
+      final cuenta = await api.aPagar();
+      await tocarEn(
+        tester,
+        find.text(r'Generar referencia del pago 1 · $506.00'),
+      );
+      // Su división empieza en el pago 1.
+      api
+        ..resolver('pago-1', EstadoPago.aplicado)
+        ..otraCuenta = cuenta;
+      await consultar(tester);
+      expect(find.text('Pago 1 de 2 aplicado'), findsOneWidget);
+      expect(find.textContaining('Generar referencia'), findsNothing);
     });
 
     testWidgets('si se sale, Inicio ofrece el pago 2 con su total', (

@@ -88,7 +88,9 @@ mixin GeneraReferencia<T extends StatefulWidget> on State<T> {
       );
     } on ErrorApi catch (e) {
       error = e;
-      if (e.resultadoIncierto) creado = await _loQueQuedo(api, anual);
+      if (e.resultadoIncierto && sesion.quien == quien) {
+        creado = await _loQueQuedo(api, anual);
+      }
     }
     if (creado != null || !(error?.resultadoIncierto ?? false)) _llave = null;
 
