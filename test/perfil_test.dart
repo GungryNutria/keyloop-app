@@ -448,6 +448,25 @@ void main() {
       sinRastro(almacen);
     });
 
+    testWidgets('sin saberlo, un 429 dice cuánto esperar', (tester) async {
+      final (api, _) = await eliminar(
+        tester,
+        seElimina: false,
+        alConfirmar: error(0, ErrorApi.sinConexionCodigo),
+      );
+      api.seElimina = true;
+      api.fallas['eliminarCuenta'] = error(
+        429,
+        'DEMASIADOS_INTENTOS',
+        detalles: {'reintentarEnSegundos': 120},
+      );
+      await tocar(tester, 'Eliminar cuenta');
+      expect(
+        find.text('Demasiados intentos. Espera 2 minutos e intenta de nuevo.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('el 401 de otra petición tampoco se anuncia como vencida', (
       tester,
     ) async {
@@ -469,6 +488,33 @@ void main() {
     await entrarComoMaria(tester);
     await tocar(tester, 'Perfil');
     expect(botonesSeTocan(tester), greaterThan(6));
+
+    await tocar(tester, 'Eliminar mi cuenta');
+    await tester.enterText(find.byType(TextField), 'x');
+    await tester.pump();
+    expect(botonesSeTocan(tester), 3);
+    await tocar(tester, 'Cancelar');
+    await tocar(tester, 'Cambiar contraseña');
+    expect(botonesSeTocan(tester), greaterThan(3));
+  });
+
+  testWidgets('el lector dice de quién es cada ficha, y la puede tocar', (
+    tester,
+  ) async {
+    final semantica = tester.ensureSemantics();
+    await abrirApp(tester, api: ClienteFalso()..dosTitulares = true);
+    await entrarComoMaria(tester);
+    expect(find.text('Elige qué ver'), findsOneWidget);
+    expect(botonesSeTocan(tester), 3);
+    expect(
+      tester.getSemantics(find.textContaining('Demo Sur')),
+      isSemantics(
+        isButton: true,
+        hasTapAction: true,
+        label: 'María Ejemplo\nDemo Sur · Unidad Calle Dos · Casa 7',
+      ),
+    );
+    semantica.dispose();
   });
 
   group('cambiar la contraseña', () {

@@ -256,14 +256,18 @@ class Sesion extends ChangeNotifier {
     try {
       await api.eliminarCuenta(contrasena);
     } on ErrorApi catch (e) {
-      if (token != antes) return;
-      if (e.resultadoIncierto) {
+      if (token != antes && !(token == null && e.resultadoIncierto)) return;
+      if (token == null) {
+        // Otra petición ya recibió el 401 de una cuenta que no existe.
+      } else if (e.resultadoIncierto) {
         if (!await _seElimino(antes)) rethrow;
       } else if (!eliminacionIncierta || !e.noAutorizado) {
         rethrow;
       }
     }
-    if (token == antes) await cuentaEliminada();
+    // Sin token también: el 401 de otra petición pudo llegar antes que esta respuesta,
+    // y dejó el celular y «Tu sesión venció». Una sesión nueva no se toca.
+    if (token == antes || token == null) await cuentaEliminada();
   }
 
   Future<bool> _seElimino(String? antes) async {

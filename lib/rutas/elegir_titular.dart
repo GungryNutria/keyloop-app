@@ -110,45 +110,49 @@ class _Ficha extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unidad = titular.unidad;
-    return Semantics(
-      button: true,
-      selected: actual,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Tk.radioControl),
-          side: BorderSide(color: actual ? Tk.primary : Tk.hairline),
-        ),
-        child: InkWell(
-          onTap: alTocar,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(Tk.lg, Tk.sm, Tk.md, Tk.sm),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          titular.nombre,
-                          style: Estilos.cuerpo.copyWith(
-                            fontWeight: FontWeight.w700,
+    // Un solo nodo: el lector dice de quién es la ficha y que se puede tocar.
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: actual,
+        enabled: alTocar != null,
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Tk.radioControl),
+            side: BorderSide(color: actual ? Tk.primary : Tk.hairline),
+          ),
+          child: InkWell(
+            onTap: alTocar,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 64),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Tk.lg, Tk.sm, Tk.md, Tk.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            titular.nombre,
+                            style: Estilos.cuerpo.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        Text(
-                          unidad.isEmpty
-                              ? titular.privada.nombre
-                              : '${titular.privada.nombre} · Unidad $unidad',
-                          style: Estilos.apoyo,
-                        ),
-                      ],
+                          Text(
+                            unidad.isEmpty
+                                ? titular.privada.nombre
+                                : '${titular.privada.nombre} · Unidad $unidad',
+                            style: Estilos.apoyo,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const Icon(Symbols.chevron_right, color: Tk.inkMuted),
-                ],
+                    const Icon(Symbols.chevron_right, color: Tk.inkMuted),
+                  ],
+                ),
               ),
             ),
           ),
