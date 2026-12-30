@@ -1,9 +1,13 @@
-import 'package:material_ui/material_ui.dart' show TextField;
+import 'package:material_ui/material_ui.dart' show ButtonStyleButton, TextField;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyloop_app/api/cliente_falso.dart';
+import 'package:keyloop_app/api/modelos.dart';
+import 'package:keyloop_app/comun/campo.dart';
+import 'package:keyloop_app/comun/reloj.dart';
 import 'package:keyloop_app/main.dart';
+import 'package:keyloop_app/rutas/legales/casillas.dart';
 import 'package:keyloop_app/sesion/sesion.dart';
 
 /// En las pruebas las fuentes del pubspec no se cargan solas: sin esto todo se
@@ -59,12 +63,15 @@ void tamano(
 Future<void> abrirApp(
   WidgetTester tester, {
   ClienteFalso? api,
-  AlmacenToken? almacen,
+  Almacen? almacen,
   double ancho = 360,
   double alto = 640,
   double texto = 1,
 }) async {
   tamano(tester, ancho, alto, texto: texto);
+  // Las esperas se comparan con la hora: que avance con `tester.pump`.
+  reloj = tester.binding.clock.now;
+  addTearDown(() => reloj = DateTime.now);
   await tester.pumpWidget(
     KeyloopApp(
       key: UniqueKey(),
@@ -116,3 +123,76 @@ Future<void> entrarComoAna(WidgetTester tester) async {
   await tester.pump();
   await tocar(tester, 'Entrar');
 }
+
+/// La pantalla Entrar (el título también es el botón de la contraseña).
+Finder get enEntrar =>
+    find.text('Usa el celular que registraste en la caja de tu privada.');
+
+/// El campo de texto con esa etiqueta.
+Finder campo(String etiqueta) => find.descendant(
+  of: find.byWidgetPredicate((w) => w is Campo && w.etiqueta == etiqueta),
+  matching: find.byType(TextField),
+);
+
+Future<void> escribirEn(
+  WidgetTester tester,
+  String etiqueta,
+  String texto,
+) async {
+  await tester.enterText(campo(etiqueta), texto);
+  await tester.pump();
+}
+
+/// Trae [f] a la vista y lo toca.
+Future<void> tocarEn(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+bool habilitado(WidgetTester tester, String boton) =>
+    tester
+        .widget<ButtonStyleButton>(
+          find.ancestor(
+            of: find.text(boton),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        )
+        .onPressed !=
+    null;
+
+bool marcada(WidgetTester tester, String etiqueta) =>
+    tester.widget<Casilla>(laCasilla(etiqueta)).marcada;
+
+Finder laCasilla(String etiqueta) =>
+    find.byWidgetPredicate((w) => w is Casilla && w.etiqueta == etiqueta);
+
+const casillaAviso = 'He leído y acepto el aviso de privacidad';
+const casillaTerminos = 'Acepto los términos y condiciones';
+const casillaWhatsapp = 'Acepto recibir notificaciones vía WhatsApp';
+
+ErrorApi error(
+  int estado,
+  String codigo, {
+  String mensaje = 'Mensaje de la API.',
+  Map<String, dynamic> detalles = const {},
+  List<CampoInvalido> campos = const [],
+}) => ErrorApi(
+  estado: estado,
+  codigo: codigo,
+  mensaje: mensaje,
+  detalles: detalles,
+  campos: campos,
+);
+
+/// Los documentos del cliente falso con otra versión del aviso.
+DocumentosLegales conAvisoNuevo(DocumentosLegales d) => DocumentosLegales(
+  avisoPrivacidad: const DocumentoLegal(
+    version: '2027-01-15',
+    sha256: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+    borrador: false,
+    texto: '# Aviso nuevo\n\nTexto de la versión nueva.',
+  ),
+  terminos: d.terminos,
+);

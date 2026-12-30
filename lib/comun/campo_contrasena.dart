@@ -8,6 +8,7 @@ class CampoContrasena extends StatefulWidget {
   const CampoContrasena({
     super.key,
     this.etiqueta = 'Contraseña',
+    this.ojo = 'la contraseña',
     required this.controlador,
     this.error,
     this.nueva = false,
@@ -15,18 +16,25 @@ class CampoContrasena extends StatefulWidget {
     this.enabled = true,
     this.alCambiar,
     this.alEnviar,
+    this.foco,
+    this.accion = TextInputAction.done,
   });
 
   final String etiqueta;
+
+  /// Qué muestra el botón, para el lector de pantalla: cada campo con su nombre.
+  final String ojo;
   final TextEditingController controlador;
   final String? error;
 
-  /// Contraseña nueva (crear o recuperar): el sistema puede ofrecer guardarla.
+  /// Contraseña nueva (crear o cambiar): el sistema puede ofrecer guardarla.
   final bool nueva;
   final bool autofocus;
   final bool enabled;
   final ValueChanged<String>? alCambiar;
   final ValueChanged<String>? alEnviar;
+  final FocusNode? foco;
+  final TextInputAction accion;
 
   @override
   State<CampoContrasena> createState() => _CampoContrasenaState();
@@ -42,17 +50,19 @@ class _CampoContrasenaState extends State<CampoContrasena> {
       controlador: widget.controlador,
       error: widget.error,
       ocultar: !_ver,
+      secreto: true,
       autofocus: widget.autofocus,
       enabled: widget.enabled,
       autofill: [
         widget.nueva ? AutofillHints.newPassword : AutofillHints.password,
       ],
-      accion: TextInputAction.done,
+      foco: widget.foco,
+      accion: widget.accion,
       alCambiar: widget.alCambiar,
       alEnviar: widget.alEnviar,
       sufijo: Semantics(
         button: true,
-        label: _ver ? 'Ocultar contraseña' : 'Mostrar contraseña',
+        label: '${_ver ? 'Ocultar' : 'Mostrar'} ${widget.ojo}',
         excludeSemantics: true,
         child: TextButton.icon(
           onPressed: () => setState(() => _ver = !_ver),

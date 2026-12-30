@@ -8,7 +8,7 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 - `lib/sesion/` — token, estado de la sesión y compuertas de la API
 - `lib/comun/` — piezas compartidas, formatos y textos
 - `lib/tema/` — tokens y tema Material 3
-- `lib/rutas/` — router y pantallas
+- `lib/rutas/` — router y pantallas; `legales/` tiene los documentos, sus casillas y Volver a aceptar
 - `test/` — unitarias y de widgets; `ayudas.dart` abre la app con el cliente falso
 
 ## Commands
@@ -36,7 +36,10 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 
 ## Gotchas
 - La API rechaza con 400 cualquier campo que su DTO no declare → Do instead: revisa el DTO antes de agregar un campo (pagar manda los términos sin `sha256`; aceptarlos, con `sha256`).
-- El aviso y los términos cambian sin publicar la app → Do instead: pídelos con `documentos()` y acepta esa misma versión; no los copies aquí.
+- El aviso y los términos cambian sin publicar la app → Do instead: pídelos con `documentos()` y acepta esa misma versión; no los copies aquí. Una casilla marcada vale solo para la versión mostrada al marcarla (`AceptaDocumentos`).
+- Un 409 `ACEPTAR_*` abre `/aceptar` encima de la pantalla actual y se cierra solo al aceptar → Do instead: no navegues ahí desde una pantalla; lo hace `router.dart` según `sesion.compuerta`.
+- La app entra sin código de verificación (`CODIGO_MODO=ninguno` en la API) → Do instead: ante un `siguiente` que no conoce muestra el error con reintento (`Siguiente.desconocido`); no agregues pantallas de código.
+- Una respuesta tardía puede abrir la sesión de otra persona; `mounted` sigue en `true` durante la animación de salida → Do instead: tras un `await` que abre o cambia la sesión, comprueba que la ruta siga activa (`sigueAbierta`).
 - MOROSO se muestra "Al corriente" y SUSPENDER, "Moroso" → Do instead: usa `lib/comun/textos.dart`, que copia las palabras del portal.
 - La app no arranca contra producción (`config.dart`) → Do instead: usa desarrollo, una API local o `--dart-define=USAR_FALSO=true`.
 - Xcode puede escribir tu equipo de firma en `project.pbxproj` → Do instead: descarta ese cambio antes del commit.

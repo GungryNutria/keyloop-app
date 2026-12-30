@@ -56,7 +56,7 @@ Estado: `ChangeNotifier` del SDK, sin librería de estado.
 
 ## Sesión
 
-El token vive solo en el almacén seguro del sistema (Keychain y Keystore) y nunca se escribe en logs. El vencimiento lo decide la API; cuando responde 401, la app borra el token y `Sesion.fin` dice si venció, si la persona salió o si dieron de baja su celular.
+El token vive solo en el almacén seguro del sistema (Keychain y Keystore) y nunca se escribe en logs. Ahí mismo se guarda el último celular con el que se entró, para traerlo escrito; se borra al eliminar la cuenta. El vencimiento lo decide la API; cuando responde 401, la app borra el token y `Sesion.fin` dice si venció, si la persona salió o si dieron de baja su celular.
 
 En iPhone el Keychain necesita `ios/Runner/Runner.entitlements` (Keychain Sharing). En Android `allowBackup` está apagado: un respaldo restauraría un token que ya no se puede descifrar.
 

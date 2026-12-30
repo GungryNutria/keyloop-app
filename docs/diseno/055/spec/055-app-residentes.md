@@ -10,15 +10,17 @@ T-1 del ux-lead; la construye el agente `flutter`. Adapta a la app los diseños 
 ## 1. Mapa de pantallas
 «Encima» = pantalla con barra de volver y sin pestañas.
 
+**Retirado (Chief, 2026-12-29):** la app entra sin código de verificación; si alguien olvida su contraseña, la caja la restablece. Las filas marcadas «Retirada» no se construyen.
+
 | Pantalla | Tipo | Frame base | Maqueta | Qué cambia y por qué |
 |---|---|---|---|---|
 | Entrar (celular) | Entrada | 031-01, 05 | 03 | Enlaces legales bajo «Continuar»: la app no tiene pie |
 | Tu sesión venció | Entrada | 020-10 | — | Aviso azul arriba de «Entrar», igual que el portal |
 | Escribe tu contraseña (caja) | Entrada | 031-02, 03, 04, 09 | — | Solo el campo de la app (56 px, botón «Mostrar») |
-| Escribe tu contraseña (código) | Entrada | 020-02, 03 | — | Igual; conserva «Olvidé mi contraseña» |
-| Código de 6 dígitos | Entrada | 020-05, 06, 07, 09 | — | Usa `CampoCodigo` de la app; el código del mensaje se ofrece sobre el teclado |
+| Escribe tu contraseña (código) | Entrada | 020-02, 03 | — | **Retirada.** |
+| Código de 6 dígitos | Entrada | 020-05, 06, 07, 09 | — | **Retirada.** |
 | Crea tu contraseña | Entrada | 031-06 a 11, 025-15 | 04 | El enlace sale de la casilla y pasa a un botón: con el dedo era fácil marcar sin querer |
-| Nueva contraseña (recuperar) | Entrada | 020-08 | — | Sin casillas, igual que el portal |
+| Nueva contraseña (recuperar) | Entrada | 020-08 | — | **Retirada.** |
 | Documento legal | Encima | 023-03 | 05 | Pantalla propia, con y sin sesión. El texto llega de la API |
 | Volver a aceptar | Entrada | 025-16, 023-04 | 06 | Una sola pantalla para uno o dos documentos. Sin «Qué cambió»: la API no lo manda (R-2). Con Salir y Eliminar mi cuenta (sección 2) |
 | Elige qué ver | Entrada | 020-11 | — | Igual. Desde Perfil se abre encima, con volver |
@@ -57,7 +59,7 @@ Volver del sistema en Android:
 |---|---|
 | Inicio, Entrar, Volver a aceptar | Sale de la app |
 | Tickets, Vehículos, Perfil | Inicio |
-| Contraseña, código, crear cuenta | Entrar, con el celular escrito y las contraseñas borradas |
+| Contraseña, crear cuenta | Entrar, con el celular escrito y las contraseñas borradas |
 | Elige qué ver, sin titular | Sale de la app |
 | Datos para transferir, Tu pago | Inicio, nunca Pagar ni la referencia usada. Aplica también al gesto de iPhone |
 | Pantalla con un diálogo abierto | Cierra el diálogo, como «Cancelar». «El total cambió» no se cierra así: pide elegir |
@@ -81,11 +83,10 @@ Volver del sistema en Android:
 | Contraseña | Texto oculto, sin sugerencias | Listo: envía | `password` |
 | Crear o cambiar: nueva | Igual | Siguiente | `newPassword` |
 | Crear o cambiar: repetir | Igual | Listo: cierra el teclado | `newPassword` |
-| Código | Numérico | — | `oneTimeCode` |
 | Placas | Texto en mayúsculas, sin corrección | Listo: envía | — |
 | Marca y modelo | Texto, mayúscula por palabra | Listo: envía | — |
 
-Foco automático: celular (si está vacío), contraseña, código y los campos de Completar y Cambiar contraseña. En Pagar y Perfil, ninguno.
+Foco automático: celular (si está vacío), contraseña y los campos de Completar y Cambiar contraseña. En Pagar y Perfil, ninguno.
 El celular se muestra como `55 1234 5678` y acepta pegado con +52, 52 o 521.
 Al entrar se guarda solo el celular, en el almacén seguro. Entrar lo trae escrito, también tras vencer o salir. Se borra al eliminar la cuenta.
 Un 401 `SIN_TITULARES` muestra el bloque «Tu celular no está registrado», no «Tu sesión venció». Textos: «Tu celular no está registrado. Pídelo en la caja.» y «En la caja de tu privada lo dan de alta en tu ficha; después vuelve aquí.».

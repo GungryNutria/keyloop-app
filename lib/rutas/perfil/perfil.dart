@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/modelos.dart';
 import '../../comun/carga.dart';
-import '../../comun/errores.dart';
 import '../../comun/falta_dato.dart';
 import '../../comun/formato.dart';
 import '../../config.dart';
@@ -12,64 +11,23 @@ import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
 import '../datos.dart';
-import '../entrada/entrada.dart';
+import '../legales/legales.dart';
 import 'eliminar_cuenta.dart';
 
 /// FX-R10: Perfil. Nombre, correo (solo lectura), celular, unidad, tenencia y
 /// privada, con "Falta dato" y Completar donde aplique; y las acciones de cuenta.
 class PerfilPantalla extends StatefulWidget {
-  const PerfilPantalla({
-    super.key,
-    required this.sesion,
-    required this.datos,
-    required this.entrada,
-  });
+  const PerfilPantalla({super.key, required this.sesion, required this.datos});
   final Sesion sesion;
   final Datos datos;
-  final Entrada entrada;
 
   @override
   State<PerfilPantalla> createState() => _PerfilPantallaState();
 }
 
 class _PerfilPantallaState extends State<PerfilPantalla> {
-  bool _enviandoCodigo = false;
-
-  /// FX-R4 sin pedir el celular: manda el código y reutiliza código y contraseña nueva.
-  Future<void> _cambiarContrasena() async {
-    if (_enviandoCodigo) return;
-    final celular = widget.sesion.yo?.celular;
-    if (celular == null) return;
-    setState(() => _enviandoCodigo = true);
-    final e = widget.entrada
-      ..celular = celular
-      ..proposito = Proposito.recuperar
-      ..cambiandoContrasena = true;
-    try {
-      e.guardarCodigo(
-        await widget.datos.api.pedirCodigo(celular, Proposito.recuperar),
-      );
-      if (!mounted) return;
-      setState(() => _enviandoCodigo = false);
-      context.push('/codigo');
-    } on ErrorApi catch (err) {
-      e.cambiandoContrasena = false;
-      if (!mounted) return;
-      setState(() => _enviandoCodigo = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(mensajeDeError(err))));
-    }
-  }
-
-  Future<void> _eliminar() async {
-    final borrada = await showDialog<bool>(
-      context: context,
-      builder: (_) => DialogoEliminarCuenta(api: widget.datos.api),
-    );
-    if (borrada == true) {
-      await widget.sesion.cuentaEliminada();
-    }
-  }
+  Future<void> _eliminar() =>
+      eliminarCuenta(context, api: widget.datos.api, sesion: widget.sesion);
 
   @override
   Widget build(BuildContext context) {
@@ -109,13 +67,13 @@ class _PerfilPantallaState extends State<PerfilPantalla> {
                         _Accion(
                           'Cambiar contraseña',
                           chevron: true,
-                          alToque: _enviandoCodigo ? null : _cambiarContrasena,
+                          alToque: () => context.push('/perfil/contrasena'),
                         ),
                         const Divider(height: 1, color: Tk.hairline),
                         _Accion(
                           'Aviso de privacidad',
                           chevron: true,
-                          alToque: () => context.push('/aviso'),
+                          alToque: () => context.push(TipoDocumento.aviso.ruta),
                         ),
                         const Divider(height: 1, color: Tk.hairline),
                         _Accion('Cerrar sesión', alToque: widget.sesion.salir),
@@ -131,7 +89,7 @@ class _PerfilPantallaState extends State<PerfilPantalla> {
                   const SizedBox(height: Tk.lg),
                   Center(
                     child: Text(
-                      'Keyloop ${Config.versionApp}',
+                      'InnovAccess ${Config.versionApp}',
                       style: Estilos.apoyo,
                     ),
                   ),

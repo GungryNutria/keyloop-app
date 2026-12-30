@@ -1,8 +1,39 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyloop_app/api/cliente_falso.dart';
+import 'package:keyloop_app/api/modelos.dart';
+import 'package:keyloop_app/sesion/sesion.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ayudas.dart';
+
+/// Retiene la respuesta de cambiar la contraseña y de eliminar la cuenta.
+class _Lenta extends ClienteFalso {
+  final puerta = Completer<void>();
+  bool retenerTitular = false;
+
+  @override
+  Future<void> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  }) async {
+    await puerta.future;
+    await super.cambiarContrasena(actual: actual, nueva: nueva);
+  }
+
+  @override
+  Future<Yo> elegirTitular(String titularId) async {
+    if (retenerTitular) await puerta.future;
+    return super.elegirTitular(titularId);
+  }
+
+  @override
+  Future<void> eliminarCuenta(String contrasena) async {
+    await puerta.future;
+    await super.eliminarCuenta(contrasena);
+  }
+}
 
 void main() {
   usarFuentesReales();
@@ -30,8 +61,8 @@ void main() {
         await tester.scrollUntilVisible(find.text(accion), 100);
         expect(find.text(accion), findsOneWidget, reason: accion);
       }
-      await tester.scrollUntilVisible(find.text('Keyloop 0.1.0 (1)'), 100);
-      expect(find.text('Keyloop 0.1.0 (1)'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('InnovAccess 0.1.0 (1)'), 100);
+      expect(find.text('InnovAccess 0.1.0 (1)'), findsOneWidget);
     },
   );
 
@@ -60,7 +91,7 @@ void main() {
 
       // Entra sin titular activo: elige Demo Norte.
       expect(find.text('Elige qué ver'), findsOneWidget);
-      await tocar(tester, 'Demo Norte · Calle Uno · Torre A · 101');
+      await tocar(tester, 'Demo Norte · Unidad Calle Uno · Torre A · 101');
       expect(find.text('10000001'), findsOneWidget);
 
       await tocar(tester, 'Perfil');
@@ -68,7 +99,7 @@ void main() {
       await tocar(tester, 'Cambiar');
       expect(find.text('Elige qué ver'), findsOneWidget);
 
-      await tocar(tester, 'Demo Sur · Calle Dos · Casa 7');
+      await tocar(tester, 'Demo Sur · Unidad Calle Dos · Casa 7');
       expect(find.text('Elige qué ver'), findsNothing);
       expect(find.text('Hola, María'), findsOneWidget);
       expect(find.text('Demo Sur'), findsOneWidget);
@@ -90,7 +121,7 @@ void main() {
     await entrarComoMaria(tester);
     await tocar(tester, 'Perfil');
     await tocarConScroll(tester, 'Aviso de privacidad');
-    expect(find.text('Aviso de privacidad en preparación'), findsOneWidget);
+    expect(find.text('Texto de prueba.'), findsOneWidget);
   });
 
   testWidgets(
@@ -129,33 +160,160 @@ void main() {
       );
       await tester.pump();
       await tocar(tester, 'Eliminar cuenta');
-      expect(find.text('Tu acceso a la privada'), findsOneWidget);
+      expect(enEntrar, findsOneWidget);
     },
   );
 
-  testWidgets(
-    'cambiar la contraseña reutiliza código y contraseña nueva y sigue con sesión',
-    (tester) async {
-      await abrirApp(tester);
+  testWidgets('si se regresa al elegir titular, sigue en el Perfil', (
+    tester,
+  ) async {
+    final api = _Lenta()..dosTitulares = true;
+    await abrirApp(tester, api: api);
+    await entrarComoMaria(tester);
+    await tester.tap(find.textContaining('Demo Norte'));
+    await tester.pumpAndSettle();
+    await tocar(tester, 'Perfil');
+    await tocar(tester, 'Cambiar');
+    api.retenerTitular = true;
+    await tester.tap(find.textContaining('Demo Sur'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Atrás'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    api.puerta.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Cerrar sesión'), findsOneWidget);
+    expect(find.text('Demo Sur'), findsOneWidget);
+  });
+
+  testWidgets('mientras se elimina la cuenta, el diálogo no se cierra', (
+    tester,
+  ) async {
+    final api = _Lenta();
+    final almacen = AlmacenMemoria();
+    await abrirApp(tester, api: api, almacen: almacen);
+    await entrarComoMaria(tester);
+    await tocar(tester, 'Perfil');
+    await tocarConScroll(tester, 'Eliminar mi cuenta');
+    await tester.enterText(
+      find.byType(TextField),
+      ClienteFalso.contrasenaMaria,
+    );
+    await tester.pump();
+    await tester.tap(find.text('Eliminar cuenta'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Eliminando…'), findsOneWidget);
+    api.puerta.complete();
+    await tester.pumpAndSettle();
+    expect(enEntrar, findsOneWidget);
+    expect(almacen.token, isNull);
+    expect(almacen.celular, isNull);
+  });
+
+  group('cambiar la contraseña', () {
+    const guardar = 'Guardar contraseña';
+
+    Future<ClienteFalso> abrir(
+      WidgetTester tester, [
+      ClienteFalso? cliente,
+    ]) async {
+      final api = cliente ?? ClienteFalso();
+      await abrirApp(tester, api: api);
       await entrarComoMaria(tester);
       await tocar(tester, 'Perfil');
       await tocarConScroll(tester, 'Cambiar contraseña');
+      return api;
+    }
 
-      expect(find.text('Recupera tu contraseña'), findsOneWidget);
-      expect(find.textContaining('••• ••• 0001'), findsOneWidget);
-      await tester.enterText(
-        find.byType(TextField),
-        ClienteFalso.codigoCorrecto,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Nueva contraseña'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'Otra12345');
+    Future<void> llenar(
+      WidgetTester tester, {
+      String actual = ClienteFalso.contrasenaMaria,
+      String nueva = 'Otra12345',
+      String? repetida,
+    }) async {
+      await escribirEn(tester, 'Contraseña actual', actual);
+      await escribirEn(tester, 'Contraseña nueva', nueva);
+      await escribirEn(tester, 'Repite la contraseña nueva', repetida ?? nueva);
+    }
+
+    testWidgets('pide la actual, guarda y regresa al Perfil con sesión', (
+      tester,
+    ) async {
+      final api = await abrir(tester);
+      expect(habilitado(tester, guardar), isFalse);
+      await llenar(tester);
+      await tocarEn(tester, find.text(guardar));
+      expect(find.text('Contraseña cambiada.'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      final r = await api.iniciarSesion(ClienteFalso.celularMaria, 'Otra12345');
+      expect(r.yo.celular, ClienteFalso.celularMaria);
+    });
+
+    testWidgets('si se regresa antes, la respuesta no cierra otra pantalla', (
+      tester,
+    ) async {
+      final api = _Lenta();
+      await abrir(tester, api);
+      await llenar(tester);
+      await tester.ensureVisible(find.text(guardar));
       await tester.pump();
-      await tocar(tester, 'Guardar contraseña y entrar');
-      expect(find.text('Hola, María'), findsOneWidget);
-      await cerrarApp(tester);
-    },
-  );
+      await tester.tap(find.text(guardar));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Atrás'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      api.puerta.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(NavigationBar), findsOneWidget);
+    });
+
+    testWidgets('igual a la anterior, no coinciden y actual equivocada', (
+      tester,
+    ) async {
+      final api = await abrir(tester);
+      await llenar(tester, nueva: ClienteFalso.contrasenaMaria);
+      await tocarEn(tester, find.text(guardar));
+      expect(
+        find.text('La contraseña nueva debe ser distinta de la actual.'),
+        findsOneWidget,
+      );
+      await llenar(tester, repetida: 'Otra12346');
+      await tocarEn(tester, find.text(guardar));
+      expect(find.text('Las contraseñas no coinciden.'), findsOneWidget);
+      expect(api.llamadas, isNot(contains('cambiarContrasena')));
+
+      await llenar(tester, actual: 'equivocada1');
+      await tocarEn(tester, find.text(guardar));
+      expect(find.text('La contraseña actual no es correcta.'), findsOneWidget);
+      expect(find.text('Tu sesión venció.'), findsNothing);
+    });
+
+    testWidgets('sin conexión y límite: conserva lo escrito', (tester) async {
+      final api = await abrir(tester);
+      await llenar(tester);
+      api.sinConexion = true;
+      await tocarEn(tester, find.text(guardar));
+      expect(
+        find.text('Sin conexión. Reintenta cuando tengas señal.'),
+        findsOneWidget,
+      );
+      api
+        ..sinConexion = false
+        ..fallas['cambiarContrasena'] = error(
+          429,
+          'DEMASIADOS_INTENTOS',
+          detalles: {'reintentarEnSegundos': 60},
+        );
+      await tocarEn(tester, find.text(guardar));
+      expect(find.text('Demasiados intentos.'), findsOneWidget);
+      expect(habilitado(tester, guardar), isFalse);
+      await tester.pump(const Duration(seconds: 61));
+      expect(habilitado(tester, guardar), isTrue);
+    });
+  });
 
   testWidgets('AC-UX-R16: Perfil en 430 y con texto al 200 % no desborda', (
     tester,

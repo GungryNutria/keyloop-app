@@ -15,26 +15,9 @@ abstract class ApiResidente {
 
   /// El aviso de privacidad y los términos vigentes, también sin sesión.
   Future<DocumentosLegales> documentos();
-  Future<SiguientePaso> consultarCelular(String celular);
-  Future<RespuestaCodigo> pedirCodigo(String celular, Proposito proposito);
-  Future<String> verificarCodigo(
-    String celular,
-    Proposito proposito,
-    String codigo,
-  );
+  Future<Siguiente> consultarCelular(String celular);
 
-  /// Con [Proposito.activar] la API exige [documentos], los que se mostraron y se
-  /// aceptaron; con [Proposito.recuperar] no se mandan.
-  Future<SesionResidente> fijarContrasena({
-    required String celular,
-    required Proposito proposito,
-    required String verificacion,
-    required String contrasena,
-    DocumentosLegales? documentos,
-    bool aceptaAvisos = false,
-  });
-
-  /// Primera vez sin código de verificación ([Siguiente.crear]).
+  /// La primera vez ([Siguiente.crear]), con los documentos que se mostraron y se aceptaron.
   Future<SesionResidente> crearCuenta({
     required String celular,
     required String contrasena,
@@ -246,71 +229,11 @@ class ClienteHttp implements ApiResidente {
   );
 
   @override
-  Future<SiguientePaso> consultarCelular(String celular) => _objeto(
+  Future<Siguiente> consultarCelular(String celular) => _objeto(
     'POST',
     '/acceso/celular',
-    SiguientePaso.fromJson,
+    (j) => Siguiente.desde(j['siguiente'] as String?),
     cuerpo: {'celular': celular},
-    conToken: false,
-  );
-
-  @override
-  Future<RespuestaCodigo> pedirCodigo(String celular, Proposito proposito) =>
-      _objeto(
-        'POST',
-        '/acceso/codigo',
-        RespuestaCodigo.fromJson,
-        cuerpo: {'celular': celular, 'proposito': proposito.codigo},
-        conToken: false,
-      );
-
-  @override
-  Future<String> verificarCodigo(
-    String celular,
-    Proposito proposito,
-    String codigo,
-  ) => _objeto(
-    'POST',
-    '/acceso/verificar',
-    (j) => j['verificacion'] as String,
-    cuerpo: {
-      'celular': celular,
-      'proposito': proposito.codigo,
-      'codigo': codigo,
-    },
-    conToken: false,
-  );
-
-  /// Las casillas de quien crea su cuenta. `aceptaAvisos` solo viaja si la marcó.
-  static Map<String, dynamic> _casillas(
-    DocumentosLegales documentos,
-    bool aceptaAvisos,
-  ) => {
-    if (aceptaAvisos) 'aceptaAvisos': true,
-    'avisoPrivacidad': documentos.avisoPrivacidad.aceptacion,
-    'terminos': documentos.terminos.aceptacion,
-  };
-
-  @override
-  Future<SesionResidente> fijarContrasena({
-    required String celular,
-    required Proposito proposito,
-    required String verificacion,
-    required String contrasena,
-    DocumentosLegales? documentos,
-    bool aceptaAvisos = false,
-  }) => _objeto(
-    'POST',
-    '/acceso/contrasena',
-    SesionResidente.fromJson,
-    cuerpo: {
-      'celular': celular,
-      'proposito': proposito.codigo,
-      'verificacion': verificacion,
-      'contrasena': contrasena,
-      if (proposito == Proposito.activar && documentos != null)
-        ..._casillas(documentos, aceptaAvisos),
-    },
     conToken: false,
   );
 
@@ -327,7 +250,10 @@ class ClienteHttp implements ApiResidente {
     cuerpo: {
       'celular': celular,
       'contrasena': contrasena,
-      ..._casillas(documentos, aceptaAvisos),
+      // Solo viaja si la marcó.
+      if (aceptaAvisos) 'aceptaAvisos': true,
+      'avisoPrivacidad': documentos.avisoPrivacidad.aceptacion,
+      'terminos': documentos.terminos.aceptacion,
     },
     conToken: false,
   );

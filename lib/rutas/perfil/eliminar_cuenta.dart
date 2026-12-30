@@ -4,8 +4,22 @@ import '../../api/cliente.dart';
 import '../../api/modelos.dart';
 import '../../comun/campo_contrasena.dart';
 import '../../comun/errores.dart';
+import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
+
+/// Pregunta y, si la cuenta se borró, cierra la sesión en el teléfono.
+Future<void> eliminarCuenta(
+  BuildContext context, {
+  required ApiResidente api,
+  required Sesion sesion,
+}) async {
+  final borrada = await showDialog<bool>(
+    context: context,
+    builder: (_) => DialogoEliminarCuenta(api: api),
+  );
+  if (borrada == true) await sesion.cuentaEliminada();
+}
 
 /// Diálogo de confirmación de eliminar la cuenta (REQ-R11, REQ-R24): explica que los
 /// TAGs y los datos siguen en la caja y pide la contraseña. Devuelve `true` si se borró.
@@ -50,47 +64,56 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      title: Text('Eliminar mi cuenta', style: Estilos.tituloBarra),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Se borrará tu acceso a la app: tu celular y tu contraseña. '
-            'Tus TAGs y tus datos siguen en la caja y no se borran.',
-            style: Estilos.cuerpo,
+    // Mientras se borra no se cierra: al terminar hay que cerrar también la sesión.
+    return PopScope(
+      canPop: !_borrando,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text('Eliminar mi cuenta', style: Estilos.tituloBarra),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Se borrará tu acceso a la app: tu celular y tu contraseña. '
+              'Tus TAGs y tus datos siguen en la caja y no se borran.',
+              style: Estilos.cuerpo,
+            ),
+            const SizedBox(height: Tk.md),
+            Text(
+              'Para confirmar, escribe tu contraseña.',
+              style: Estilos.apoyo,
+            ),
+            const SizedBox(height: Tk.sm),
+            CampoContrasena(
+              controlador: _ctrl,
+              autofocus: true,
+              enabled: !_borrando,
+              error: _error,
+              alCambiar: (_) => setState(() => _error = null),
+              alEnviar: (_) => _eliminar(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _borrando
+                ? null
+                : () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
           ),
-          const SizedBox(height: Tk.md),
-          Text('Para confirmar, escribe tu contraseña.', style: Estilos.apoyo),
-          const SizedBox(height: Tk.sm),
-          CampoContrasena(
-            controlador: _ctrl,
-            autofocus: true,
-            enabled: !_borrando,
-            error: _error,
-            alCambiar: (_) => setState(() => _error = null),
-            alEnviar: (_) => _eliminar(),
+          OutlinedButton(
+            onPressed: _ctrl.text.isEmpty || _borrando ? null : _eliminar,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Tk.error,
+              side: const BorderSide(color: Tk.error),
+              minimumSize: const Size(48, 48),
+              textStyle: Estilos.boton,
+            ),
+            child: Text(_borrando ? 'Eliminando…' : 'Eliminar cuenta'),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _borrando ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancelar'),
-        ),
-        OutlinedButton(
-          onPressed: _ctrl.text.isEmpty || _borrando ? null : _eliminar,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Tk.error,
-            side: const BorderSide(color: Tk.error),
-            minimumSize: const Size(48, 48),
-            textStyle: Estilos.boton,
-          ),
-          child: Text(_borrando ? 'Eliminando…' : 'Eliminar cuenta'),
-        ),
-      ],
     );
   }
 }

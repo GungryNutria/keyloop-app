@@ -1,18 +1,19 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/cliente.dart';
 import '../../api/modelos.dart';
+import '../../comun/boton_principal.dart';
 import '../../comun/campo_contrasena.dart';
 import '../../comun/errores.dart';
-import '../../comun/formato.dart';
+import '../../comun/limite.dart';
 import '../../comun/pantalla_entrada.dart';
+import '../../comun/piezas.dart';
+import '../../comun/sigue_abierta.dart';
 import '../../sesion/sesion.dart';
-import '../../tema/tema.dart';
-import '../../tema/tokens.dart';
+import 'celular_fijo.dart';
 import 'entrada.dart';
 
-/// FX-R3: el celular ya tiene contraseña. "Olvidé mi contraseña" arranca FX-R4.
+/// Escribe tu contraseña. Quien la olvidó la restablece en la caja.
 class ContrasenaPantalla extends StatefulWidget {
   const ContrasenaPantalla({
     super.key,
@@ -30,73 +31,59 @@ class ContrasenaPantalla extends StatefulWidget {
 
 class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
   final _ctrl = TextEditingController();
+  final _foco = FocusNode();
+  final _limite = LimiteDeIntentos();
+
+  String? _incorrecta;
   String? _error;
   bool _entrando = false;
-  bool _pidiendoCodigo = false;
-
-  bool get _ocupado => _entrando || _pidiendoCodigo;
 
   @override
   void dispose() {
     _ctrl.dispose();
+    _foco.dispose();
+    _limite.dispose();
     super.dispose();
   }
 
+  void _quitarErrores() => setState(() {
+    _incorrecta = null;
+    _error = null;
+  });
+
   Future<void> _entrar() async {
-    if (_ctrl.text.isEmpty || _ocupado) return;
-    setState(() {
-      _entrando = true;
-      _error = null;
-    });
+    if (_entrando || _limite.frenado) return;
+    if (_ctrl.text.isEmpty) {
+      _foco.requestFocus();
+      return;
+    }
+    _limite.quitar();
+    _quitarErrores();
+    setState(() => _entrando = true);
     try {
       final r = await widget.api.iniciarSesion(
         widget.entrada.celular,
         _ctrl.text,
       );
+      // Se fue a otro celular mientras la API contestaba: esa respuesta ya no abre sesión.
+      if (!sigueAbierta) return;
       widget.entrada.limpiar();
       await widget.sesion.entrar(r);
     } on ErrorApi catch (e) {
-      if (!mounted) return;
+      if (!mounted || !sigueAbierta) return;
+      if (e.codigo == 'SIN_TITULARES') {
+        widget.entrada.irANoRegistrado(context);
+        return;
+      }
       setState(() {
         _entrando = false;
-        _error = switch (e.codigo) {
-          'CONTRASENA_INCORRECTA' => mensajeContrasenaIncorrecta,
-          // La cuenta se quedó sin titulares (REQ-R16): se explica como celular no registrado.
-          'SIN_TITULARES' => mensajeNoRegistrado,
-          _ => mensajeDeError(e),
-        };
-      });
-    }
-  }
-
-  Future<void> _olvide() async {
-    if (_ocupado) return;
-    if (widget.entrada.recuperaEnCaja) {
-      setState(
-        () => _error = 'Para restablecer tu contraseña, acércate a la caja.',
-      );
-      return;
-    }
-    setState(() {
-      _pidiendoCodigo = true;
-      _error = null;
-    });
-    try {
-      final r = await widget.api.pedirCodigo(
-        widget.entrada.celular,
-        Proposito.recuperar,
-      );
-      if (!mounted) return;
-      widget.entrada
-        ..proposito = Proposito.recuperar
-        ..guardarCodigo(r);
-      setState(() => _pidiendoCodigo = false);
-      context.push('/codigo');
-    } on ErrorApi catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _pidiendoCodigo = false;
-        _error = mensajeDeError(e);
+        if (_limite.registrar(e)) return;
+        if (e.codigo == 'CONTRASENA_INCORRECTA') {
+          _incorrecta = '$mensajeContrasenaIncorrecta Revísala.';
+          _foco.requestFocus();
+        } else {
+          _error = mensajeDeError(e);
+        }
       });
     }
   }
@@ -104,62 +91,46 @@ class _ContrasenaPantallaState extends State<ContrasenaPantalla> {
   @override
   Widget build(BuildContext context) {
     return PantallaEntrada(
-      atras: () => context.go('/celular'),
       hijos: [
         const TituloPantalla('Escribe tu contraseña'),
-        const SizedBox(height: Tk.lg),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: Tk.lg,
-              top: Tk.sm,
-              bottom: Tk.sm,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Celular', style: Estilos.apoyo),
-                      Text(
-                        formatoCelular(widget.entrada.celular),
-                        style: Estilos.cuerpo,
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => context.go('/celular'),
-                  child: const Text('Cambiar'),
-                ),
-              ],
-            ),
+        if (widget.entrada.yaExiste)
+          const Alerta(
+            'Este celular ya tiene cuenta.',
+            texto: 'Entra con tu contraseña.',
           ),
-        ),
-        const SizedBox(height: Tk.lg),
+        CelularFijo(widget.entrada.celular),
         CampoContrasena(
           controlador: _ctrl,
-          error: _error,
+          foco: _foco,
+          error: _incorrecta,
           autofocus: true,
-          enabled: !_entrando,
-          alCambiar: (_) {
-            if (_error != null) setState(() => _error = null);
-            setState(() {});
-          },
+          alCambiar: (_) => _quitarErrores(),
           alEnviar: (_) => _entrar(),
         ),
-        const SizedBox(height: Tk.lg),
-        FilledButton(
-          onPressed: _ctrl.text.isEmpty || _ocupado ? null : _entrar,
-          child: Text(_entrando ? 'Entrando…' : 'Entrar'),
-        ),
-        const SizedBox(height: Tk.sm),
-        TextButton(
-          onPressed: _ocupado ? null : _olvide,
-          child: Text(
-            _pidiendoCodigo ? 'Enviando código…' : 'Olvidé mi contraseña',
+        if (_error != null) ErrorEnLinea(_error!),
+        ListenableBuilder(
+          listenable: _limite,
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              if (_limite.texto != null)
+                Alerta(
+                  'Demasiados intentos.',
+                  texto: _limite.texto,
+                  error: true,
+                ),
+              BotonPrincipal(
+                'Entrar',
+                ocupado: _entrando,
+                alTocar: _limite.frenado ? null : _entrar,
+              ),
+            ],
           ),
+        ),
+        const AyudaDeCaja(
+          '¿La olvidaste o no la creaste tú?',
+          texto: 'Pide en la caja de tu privada que la restablezcan.',
         ),
       ],
     );

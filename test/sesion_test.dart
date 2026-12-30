@@ -27,20 +27,6 @@ void main() {
   usarFuentesReales();
 
   testWidgets(
-    'AC-UX-R3: contraseña equivocada y "Olvidé mi contraseña" sin desplazarse',
-    (tester) async {
-      await abrirApp(tester);
-      await entrarComoMaria(tester, clave: 'equivocada1');
-
-      expect(find.text('La contraseña no es correcta.'), findsOneWidget);
-      expect(find.text('Escribe tu contraseña'), findsOneWidget);
-      final olvide = tester.getRect(find.text('Olvidé mi contraseña'));
-      expect(olvide.bottom, lessThanOrEqualTo(640));
-      expect(olvide.top, greaterThan(0));
-    },
-  );
-
-  testWidgets(
     'AC-UX-R3: al reabrir con el token guardado va directo a Mis TAGs',
     (tester) async {
       final api = ClienteFalso();
@@ -53,7 +39,7 @@ void main() {
       await cerrarApp(tester);
       await abrirApp(tester, api: api, almacen: almacen);
       expect(find.textContaining('Hola,'), findsOneWidget);
-      expect(find.text('Tu acceso a la privada'), findsNothing);
+      expect(enEntrar, findsNothing);
       expect(api.llamadas, contains('yo'));
     },
   );
@@ -67,7 +53,7 @@ void main() {
     await entrarComoMaria(tester);
     await tocar(tester, 'Perfil');
     await tocarConScroll(tester, 'Cerrar sesión');
-    expect(find.text('Tu acceso a la privada'), findsOneWidget);
+    expect(enEntrar, findsOneWidget);
     expect(almacen.token, isNull);
   });
 
@@ -76,7 +62,7 @@ void main() {
     (tester) async {
       final almacen = AlmacenMemoria('token-viejo');
       await abrirApp(tester, almacen: almacen); // el falso no tiene sesión: 401
-      expect(find.text('Tu acceso a la privada'), findsOneWidget);
+      expect(enEntrar, findsOneWidget);
       expect(almacen.token, isNull);
     },
   );
@@ -92,7 +78,10 @@ void main() {
 
     api.sinConexion = true;
     await abrirApp(tester, api: api, almacen: almacen);
-    expect(find.text('No pudimos abrir tu sesión.'), findsOneWidget);
+    expect(
+      find.text('Sin conexión. Reintenta cuando tengas señal.'),
+      findsOneWidget,
+    );
     expect(almacen.token, isNotNull);
 
     api.sinConexion = false;
@@ -204,7 +193,7 @@ void main() {
       expect(s.estado, EstadoSesion.elegirTitular);
     });
 
-    test('al salir el token se borra antes de avisar a la API', () async {
+    test('al salir sin conexión el token se borra igual', () async {
       await s.entrar(await maria());
       api.sinConexion = true;
       final saliendo = s.salir();
@@ -408,7 +397,7 @@ ErrorApi _error401(String codigo) =>
     ErrorApi(estado: 401, codigo: codigo, mensaje: 'x');
 
 /// Falla siempre y, como peor caso, repite en el error lo que se le pidió guardar.
-class _AlmacenRoto implements AlmacenToken {
+class _AlmacenRoto implements Almacen {
   @override
   Future<String?> leer() async => throw Exception('sin acceso');
 
@@ -417,6 +406,15 @@ class _AlmacenRoto implements AlmacenToken {
 
   @override
   Future<void> borrar() async => throw Exception('sin acceso');
+
+  @override
+  Future<String?> leerCelular() async => throw Exception('sin acceso');
+
+  @override
+  Future<void> guardarCelular(String c) async => throw Exception('no: $c');
+
+  @override
+  Future<void> borrarCelular() async => throw Exception('sin acceso');
 }
 
 class _AlmacenSinBorrar extends AlmacenMemoria {

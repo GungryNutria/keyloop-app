@@ -3,15 +3,19 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/modelos.dart';
+import '../comun/barra.dart';
+import '../comun/boton_principal.dart';
 import '../comun/errores.dart';
 import '../comun/pantalla_entrada.dart';
+import '../comun/piezas.dart';
+import '../comun/sigue_abierta.dart';
 import '../sesion/sesion.dart';
 import '../tema/tema.dart';
 import '../tema/tokens.dart';
 import 'datos.dart';
 
-/// Selector simple cuando un correo tiene varios titulares (Q-R12, REQ-R15).
-/// En el PoC basta con que funcione; el diseño fino va antes de publicar.
+/// Elige qué ver: el mismo celular está en varias fichas (REQ-R15). Al entrar no se
+/// puede saltar; desde el Perfil se abre encima, con volver.
 class ElegirTitularPantalla extends StatefulWidget {
   const ElegirTitularPantalla({
     super.key,
@@ -39,7 +43,7 @@ class _ElegirTitularPantallaState extends State<ElegirTitularPantalla> {
       await widget.sesion.elegirTitular(t.id);
       // Desde el Perfil la sesión ya estaba activa: las pantallas recargan y se vuelve a Mis TAGs.
       widget.datos.invalidar();
-      if (mounted) context.go('/tags');
+      if (mounted && sigueAbierta) context.go('/tags');
     } on ErrorApi catch (e) {
       if (!mounted) return;
       setState(() {
@@ -51,34 +55,90 @@ class _ElegirTitularPantallaState extends State<ElegirTitularPantalla> {
 
   @override
   Widget build(BuildContext context) {
-    final titulares = widget.sesion.yo?.titulares ?? const <TitularBreve>[];
+    final yo = widget.sesion.yo;
+    final encima = context.canPop();
     return PantallaEntrada(
-      arriba: 64,
+      barra: encima ? barraAtras(context, 'Elige qué ver') : null,
       hijos: [
-        const TituloPantalla('Elige qué ver'),
-        const SizedBox(height: Tk.lg),
-        for (final t in titulares) ...[
-          Card(
-            child: ListTile(
-              minTileHeight: 56,
-              title: Text(t.nombre, style: Estilos.etiqueta),
-              subtitle: Text(
-                '${t.privada.nombre} · ${t.unidad}',
-                style: Estilos.apoyo,
+        if (encima)
+          Text(
+            'Tu celular está registrado en varias fichas.',
+            style: Estilos.apoyo,
+          )
+        else
+          TituloPantalla(
+            'Elige qué ver',
+            apoyo: 'Tu celular está registrado en varias fichas.',
+            estiloApoyo: Estilos.apoyo,
+          ),
+        for (final t in yo?.titulares ?? const <TitularBreve>[])
+          _Ficha(
+            t,
+            actual: t.id == yo?.titularActivoId,
+            alTocar: _ocupado ? null : () => _elegir(t),
+          ),
+        if (_error != null) ErrorEnLinea(_error!),
+        BotonTexto('Salir', alTocar: _ocupado ? null : widget.sesion.salir),
+      ],
+    );
+  }
+}
+
+class _Ficha extends StatelessWidget {
+  const _Ficha(this.titular, {required this.actual, required this.alTocar});
+  final TitularBreve titular;
+
+  /// La que se está viendo.
+  final bool actual;
+  final VoidCallback? alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final unidad = titular.unidad;
+    return Semantics(
+      button: true,
+      selected: actual,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Tk.radioControl),
+          side: BorderSide(color: actual ? Tk.primary : Tk.hairline),
+        ),
+        child: InkWell(
+          onTap: alTocar,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Tk.lg, Tk.sm, Tk.md, Tk.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          titular.nombre,
+                          style: Estilos.cuerpo.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          unidad.isEmpty
+                              ? titular.privada.nombre
+                              : '${titular.privada.nombre} · Unidad $unidad',
+                          style: Estilos.apoyo,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Symbols.chevron_right, color: Tk.inkMuted),
+                ],
               ),
-              trailing: const Icon(Symbols.chevron_right),
-              onTap: _ocupado ? null : () => _elegir(t),
             ),
           ),
-          const SizedBox(height: Tk.md),
-        ],
-        if (_error != null)
-          Text(_error!, style: Estilos.apoyo.copyWith(color: Tk.error)),
-        TextButton(
-          onPressed: _ocupado ? null : widget.sesion.salir,
-          child: const Text('Cerrar sesión'),
         ),
-      ],
+      ),
     );
   }
 }
