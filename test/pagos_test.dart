@@ -1472,7 +1472,7 @@ void main() {
       expect(find.text('No pudimos generar tu referencia.'), findsNothing);
       expect(habilitado(tester, boton), isTrue);
       await tocarEn(tester, find.text(boton));
-      expect(_esReferencia, findsOneWidget);
+      expect(find.text(r'Transfiere $1,506.00'), findsOneWidget);
     });
 
     testWidgets('si se pierde la respuesta, encuentra el segundo pago', (

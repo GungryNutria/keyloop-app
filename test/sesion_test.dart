@@ -561,9 +561,15 @@ void main() {
       'si al preguntar por la cuenta contesta SIN_TITULARES, existe',
       () async {
         await s.entrar(_sesionDe('viejo'));
-        pendiente('/cuenta/eliminar').completeError(http.ClientException('x'));
+        final borrado = pendiente('/cuenta/eliminar');
         pendiente('/yo').complete(_respuesta(401, _sinTitulares));
-        await expectLater(s.eliminarCuenta('x'), throwsA(isA<ErrorApi>()));
+        final pedido = expectLater(
+          s.eliminarCuenta('x'),
+          throwsA(isA<ErrorApi>()),
+        );
+        await pumpEventQueue();
+        borrado.completeError(http.ClientException('x'));
+        await pedido;
         await pumpEventQueue();
         expect(s.fin, FinDeSesion.sinTitulares);
         expect(almacen.celular, isNotEmpty);
@@ -574,12 +580,14 @@ void main() {
     test('si otra petición recibe SIN_TITULARES mientras se pregunta, '
         'existe', () async {
       await s.entrar(_sesionDe('viejo'));
-      pendiente('/cuenta/eliminar').completeError(http.ClientException('x'));
+      final borrado = pendiente('/cuenta/eliminar');
       final yo = pendiente('/yo');
       final pedido = expectLater(
         s.eliminarCuenta('x'),
         throwsA(isA<ErrorApi>()),
       );
+      await pumpEventQueue();
+      borrado.completeError(http.ClientException('x'));
       await pumpEventQueue();
       s.expulsar(_error401('SIN_TITULARES'));
       yo.completeError(http.ClientException('x'));
