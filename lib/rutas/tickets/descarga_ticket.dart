@@ -28,8 +28,7 @@ mixin DescargaTicket<T extends StatefulWidget> on State<T> {
   bool _sinVisor = false;
 
   Future<void> descargar(AccionTicket accion, String id, int? folio) async {
-    final titular = sesion.yo?.titularActivoId;
-    final token = sesion.token;
+    final quien = sesion.quien;
     final mio = ++_ultimo;
     setState(() {
       enCurso = accion;
@@ -47,8 +46,7 @@ mixin DescargaTicket<T extends StatefulWidget> on State<T> {
           mio == _ultimo &&
           sigueAbierta &&
           TickerMode.valuesOf(context).enabled &&
-          sesion.token == token &&
-          sesion.yo?.titularActivoId == titular;
+          sesion.quien == quien;
       final nombre = folio == null ? 'ticket.pdf' : 'ticket-$folio.pdf';
       if (vigente()) {
         final ver = accion == AccionTicket.ver;

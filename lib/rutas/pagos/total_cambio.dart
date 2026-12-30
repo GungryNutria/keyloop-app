@@ -5,6 +5,7 @@ import '../../api/modelos.dart';
 import '../../comun/boton_principal.dart';
 import '../../comun/formato.dart';
 import '../../comun/piezas.dart';
+import '../../comun/reloj.dart' as reloj;
 import '../../comun/sigue_abierta.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
@@ -59,7 +60,7 @@ class _TotalCambioState extends State<_TotalCambio> {
     bool? sigue;
     try {
       final p = await cancelarReferencia(widget.api, widget.id);
-      sigue = desenlaceDe(p, DateTime.now()) != Desenlace.cancelada;
+      sigue = desenlaceDe(p, reloj.ahora()) != Desenlace.cancelada;
     } on ErrorApi catch (e) {
       // Ya no se puede y no se supo cómo quedó: lo consulta la pantalla del pago.
       if (e.codigo == 'PAGO_NO_CANCELABLE') sigue = true;

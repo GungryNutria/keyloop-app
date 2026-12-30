@@ -61,7 +61,7 @@ mixin GeneraReferencia<T extends StatefulWidget> on State<T> {
     final yo = sesion.yo;
     final titular = yo?.titularActivoId;
     if (creando || _saliendo || yo == null || titular == null) return;
-    final token = sesion.token;
+    final quien = sesion.quien;
     final api = datos.api;
     final version = yo.terminos.vigente;
     final cuerpo = jsonEncode([titular, version, anual]);
@@ -93,7 +93,7 @@ mixin GeneraReferencia<T extends StatefulWidget> on State<T> {
     if (creado != null || !(error?.resultadoIncierto ?? false)) _llave = null;
 
     // Si la sesión o la ficha ya son otras, este pago no es de quien está viendo.
-    if (sesion.token != token || sesion.yo?.titularActivoId != titular) return;
+    if (sesion.quien != quien) return;
     if (!mounted || !sigueAbierta) {
       // Se fue a Inicio mientras tanto: que ahí se vea la referencia.
       datos.invalidar();
@@ -111,7 +111,7 @@ mixin GeneraReferencia<T extends StatefulWidget> on State<T> {
       ahora: creado.importe,
       cargo: creado.cargo,
     );
-    if (!mounted || !sigueAbierta || sesion.token != token) return;
+    if (!mounted || !sigueAbierta || sesion.quien != quien) return;
     if (sigue ?? true) return irAlPago(creado.id);
     _ocupar(false);
     datos.invalidar();

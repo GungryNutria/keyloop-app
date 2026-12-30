@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../comun/reloj.dart';
 import 'cliente.dart';
 import 'modelos.dart';
 import 'modelos_pagos.dart';
@@ -477,13 +478,12 @@ class ClienteFalso implements ApiResidente {
     _sesiones.clear();
   }
 
-  // Dinero: los pagos en línea llegan con su pantalla.
+  // --- Dinero.
 
   @override
   Future<Adeudo> adeudo() async {
     await _paso('adeudo');
-    final c = _conDatos;
-    return loQueDebe ?? (sinTags ? _sinAdeudo : c.adeudo);
+    return _adeudo(_conDatos);
   }
 
   @override
@@ -510,38 +510,334 @@ class ClienteFalso implements ApiResidente {
     return pdfDePrueba('Ticket ${t.folio} (ejemplo)');
   }
 
-  static ErrorApi _sinPagosEnLinea() => const ErrorApi(
+  // --- Pago en línea: el contrato de la API, en memoria. Un pago cambia de estado solo
+  // con [resolver]: aquí no hay banco.
+
+  /// Lo que se suma a cada pago.
+  int cargoServicioCentavos = 600;
+
+  /// Si no es null, lo que pase de aquí se divide en un pago por TAG.
+  int? topePorPago;
+
+  /// Si es false, ningún TAG puede pagar su anualidad en línea.
+  bool ofreceAnualidad = true;
+
+  /// Lo que se mandó al crear cada pago, en orden.
+  final List<({String llave, String version, List<String>? anual})> creaciones =
+      [];
+  final Map<String, PagoEnLinea> pagos = {};
+  final Map<String, String> _titularDelPago = {};
+  final Map<String, String> _pagoDeLaLlave = {};
+
+  static const _sinPagosEnLinea = ErrorApi(
     estado: 422,
     codigo: 'PAGO_EN_LINEA_NO_DISPONIBLE',
     mensaje: 'El pago en línea no está disponible. Paga en la caja.',
   );
+  static const _nadaQuePagar = ErrorApi(
+    estado: 422,
+    codigo: 'NADA_QUE_PAGAR',
+    mensaje: 'No tienes nada que pagar en este momento.',
+  );
+
+  Iterable<PagoEnLinea> _pagosDe(_Cuenta c) =>
+      pagos.values.where((p) => _titularDelPago[p.id] == c.titular.id);
+
+  PagoEnLinea? _abierto(_Cuenta c) => _pagosDe(c)
+      .where(
+        (p) =>
+            p.estado == EstadoPago.creando || p.estado == EstadoPago.pendiente,
+      )
+      .firstOrNull;
+
+  /// Lo que debe [c] sin lo que ya pagó en línea.
+  Adeudo _adeudo(_Cuenta c) {
+    final todo = loQueDebe ?? (sinTags ? _sinAdeudo : c.adeudo);
+    final pagados = {
+      for (final p in _pagosDe(c))
+        if (p.estado == EstadoPago.aplicado)
+          for (final x in p.conceptos) x.tagId,
+    };
+    if (pagados.isEmpty) return todo;
+    final quedan = [
+      for (final x in todo.conceptos)
+        if (!pagados.contains(x.tagId)) x,
+    ];
+    final total = quedan.fold(0, (n, x) => n + x.importeCentavos);
+    return Adeudo(
+      conceptos: quedan,
+      subtotalCentavos: total,
+      ivaCentavos: 0,
+      totalCentavos: total,
+    );
+  }
 
   @override
   Future<APagar> aPagar({List<String>? anual}) async {
     await _paso('aPagar');
-    throw _sinPagosEnLinea();
+    return _aPagar(_conDatos, anual);
   }
 
+  APagar _aPagar(_Cuenta c, List<String>? anual) {
+    if (!pagosEnLinea) throw _sinPagosEnLinea;
+    if (_abierto(c) case final p?) {
+      return APagar(
+        periodo: '2026-12',
+        renglones: const [],
+        subtotalCentavos: 0,
+        ivaCentavos: 0,
+        totalCentavos: 0,
+        cargoServicioCentavos: 0,
+        importeCentavos: 0,
+        division: const [],
+        pagoEnCurso: PagoEnCurso(
+          id: p.id,
+          medio: p.medio,
+          totalCentavos: p.totalCentavos,
+          cargoServicioCentavos: p.cargoServicioCentavos,
+          importeCentavos: p.importeCentavos,
+          expiraEn: p.expiraEn,
+        ),
+      );
+    }
+    final debe = _adeudo(c).conceptos;
+    if (debe.isEmpty) throw _nadaQuePagar;
+    // Una división a medias conserva su elección y su numeración.
+    final ultimo = _pagosDe(c).lastOrNull;
+    final hechos =
+        ultimo?.estado == EstadoPago.aplicado &&
+            (ultimo!.division?.numero ?? 0) < (ultimo.division?.de ?? 0)
+        ? ultimo.division!.numero
+        : 0;
+    final elegidos = anual ?? (hechos > 0 ? creaciones.last.anual : null) ?? [];
+    if (elegidos.isNotEmpty && !ofreceAnualidad) {
+      throw const ErrorApi(
+        estado: 422,
+        codigo: 'ANUALIDAD_NO_DISPONIBLE',
+        mensaje: 'La anualidad no está disponible en línea.',
+      );
+    }
+    final renglones = <RenglonAPagar>[];
+    int suma(Iterable<RenglonAPagar> rs) =>
+        rs.fold(0, (n, r) => n + r.importeCentavos);
+    void agregar(ConceptoAdeudo x, int pago) {
+      final esDeTag = x.tagId != null;
+      final vencidos = x.meses - 1;
+      final elegida = esDeTag && elegidos.contains(x.tagId);
+      final opcion = esDeTag && ofreceAnualidad
+          ? OpcionAnual(
+              elegida: elegida,
+              desde: x.hastaMes,
+              hasta: _enUnAno(x.hastaMes),
+              importeCentavos: x.precioUnitarioCentavos * (vencidos + 12),
+              vencidasCentavos: x.precioUnitarioCentavos * vencidos,
+              vencidasDesde: vencidos > 0 ? x.desdeMes : null,
+              vencidasMeses: vencidos,
+            )
+          : null;
+      RenglonAPagar renglon(TipoConcepto t, String desde, String a, int n) =>
+          RenglonAPagar(
+            tipo: t,
+            tagId: x.tagId,
+            numero: x.numero,
+            unidad: x.unidad,
+            desdeMes: desde,
+            hastaMes: a,
+            meses: n,
+            precioUnitarioCentavos: x.precioUnitarioCentavos,
+            importeCentavos: x.precioUnitarioCentavos * n,
+            debe: true,
+            estadoCobranza: x.estadoCobranza,
+            pago: pago,
+            opcionAnual: opcion,
+          );
+      if (!elegida) {
+        return renglones.add(renglon(x.tipo, x.desdeMes, x.hastaMes, x.meses));
+      }
+      if (vencidos > 0) {
+        final ultimo =
+            '2026-${'${int.parse(x.hastaMes.substring(5)) - 1}'.padLeft(2, '0')}';
+        renglones.add(renglon(x.tipo, x.desdeMes, ultimo, vencidos));
+      }
+      renglones.add(
+        renglon(TipoConcepto.anual, x.hastaMes, _enUnAno(x.hastaMes), 12),
+      );
+    }
+
+    for (final x in debe) {
+      agregar(x, hechos + 1);
+    }
+    if (hechos > 0 || (topePorPago != null && suma(renglones) > topePorPago!)) {
+      renglones.clear();
+      for (final (i, x) in debe.indexed) {
+        agregar(x, hechos + 1 + i);
+      }
+    }
+    final division = [
+      for (final n in {for (final r in renglones) r.pago})
+        () {
+          final suyos = renglones.where((r) => r.pago == n);
+          return GrupoAPagar(
+            numero: n,
+            tagIds: {...suyos.map((r) => r.tagId).nonNulls}.toList(),
+            anual: [
+              for (final r in suyos)
+                if (r.tipo == TipoConcepto.anual) r.tagId!,
+            ],
+            cuotaCasa: suyos.any((r) => r.tipo == TipoConcepto.cuotaUnidad),
+            totalCentavos: suma(suyos),
+            cargoServicioCentavos: cargoServicioCentavos,
+            importeCentavos: suma(suyos) + cargoServicioCentavos,
+          );
+        }(),
+    ];
+    final primero = division.first;
+    return APagar(
+      variante: VarianteAPagar.debe,
+      periodo: '2026-12',
+      renglones: renglones,
+      subtotalCentavos: primero.totalCentavos,
+      ivaCentavos: 0,
+      totalCentavos: primero.totalCentavos,
+      medio: MedioPago.spei,
+      cargoServicioCentavos: cargoServicioCentavos,
+      importeCentavos: primero.importeCentavos,
+      division: division,
+    );
+  }
+
+  /// El último mes de una anualidad que empieza en [mes].
+  static String _enUnAno(String mes) {
+    final [a, m] = mes.split('-').map(int.parse).toList();
+    return m == 1 ? '$a-12' : '${a + 1}-${'${m - 1}'.padLeft(2, '0')}';
+  }
+
+  /// Como la API: una llave ya usada devuelve su pago, y con uno abierto no crea otro.
   @override
   Future<PagoEnLinea> crearPago({
     required String llave,
     required String versionTerminos,
     List<String>? anual,
   }) async {
+    creaciones.add((llave: llave, version: versionTerminos, anual: anual));
     await _paso('crearPago');
-    throw _sinPagosEnLinea();
+    final c = _conDatos;
+    if (versionTerminos != vigentes.terminos.version) {
+      throw const ErrorApi(
+        estado: 409,
+        codigo: 'TERMINOS_DESACTUALIZADOS',
+        mensaje: 'Actualizamos este documento.',
+      );
+    }
+    if (_pagoDeLaLlave[llave] case final id?) return pagos[id]!;
+    if (_abierto(c) case final p?) return p;
+    final a = _aPagar(c, anual);
+    final g = a.division.first;
+    final n = pagos.length + 1;
+    final vence = ahora().add(const Duration(hours: 24));
+    final p = PagoEnLinea(
+      id: 'pago-$n',
+      estado: EstadoPago.pendiente,
+      medio: MedioPago.spei,
+      totalCentavos: g.totalCentavos,
+      cargoServicioCentavos: g.cargoServicioCentavos,
+      importeCentavos: g.importeCentavos,
+      spei: ReferenciaSpei(
+        clabe: '00000000000000${'$n'.padLeft(4, '0')}',
+        banco: 'Banco Demo',
+        referencia: '9000000000${'$n'.padLeft(2, '0')}',
+        convenio: '0000001',
+        venceEn: vence,
+        importeCentavos: g.importeCentavos,
+      ),
+      expiraEn: vence,
+      periodo: a.periodo,
+      conceptos: [
+        for (final r in a.renglones)
+          if (r.pago == g.numero)
+            ConceptoPago(
+              tipo: r.tipo,
+              tagId: r.tagId,
+              numero: r.numero,
+              unidad: r.unidad,
+              desdeMes: r.desdeMes,
+              hastaMes: r.hastaMes,
+              meses: r.meses,
+            ),
+      ],
+      division: a.division.last.numero > 1
+          ? DivisionPago(numero: g.numero, de: a.division.last.numero)
+          : null,
+      creadoEn: ahora(),
+    );
+    pagos[p.id] = p;
+    _titularDelPago[p.id] = c.titular.id;
+    _pagoDeLaLlave[llave] = p.id;
+    return p;
+  }
+
+  PagoEnLinea _pagoPropio(String id) {
+    final p = pagos[id];
+    // Uno de otro titular se comporta igual que uno inventado.
+    return p == null || _titularDelPago[id] != _conDatos.titular.id
+        ? throw _noEncontrado()
+        : p;
   }
 
   @override
   Future<PagoEnLinea> pago(String id) async {
     await _paso('pago');
-    throw _noEncontrado();
+    return _pagoPropio(id);
   }
 
   @override
   Future<PagoEnLinea> cancelarPago(String id) async {
     await _paso('cancelarPago');
-    throw _noEncontrado();
+    final p = _pagoPropio(id);
+    if (p.estado != EstadoPago.creando && p.estado != EstadoPago.pendiente) {
+      throw const ErrorApi(
+        estado: 409,
+        codigo: 'PAGO_NO_CANCELABLE',
+        mensaje: 'Este pago ya no se puede cancelar.',
+      );
+    }
+    return resolver(id, EstadoPago.expirado, motivo: 'CANCELADO');
+  }
+
+  /// Deja un pago en [estado], como lo haría el banco o la caja.
+  PagoEnLinea resolver(
+    String id,
+    EstadoPago estado, {
+    String? motivo,
+    int? recibidoCentavos,
+    int? aDevolverCentavos,
+    String? claveRastreo,
+  }) {
+    final p = pagos[id]!;
+    final aplicado = estado == EstadoPago.aplicado;
+    return pagos[id] = PagoEnLinea(
+      id: id,
+      estado: estado,
+      medio: p.medio,
+      totalCentavos: p.totalCentavos,
+      cargoServicioCentavos: p.cargoServicioCentavos,
+      importeCentavos: p.importeCentavos,
+      spei: estado == EstadoPago.pendiente ? p.spei : null,
+      expiraEn: p.expiraEn,
+      ticketId: aplicado ? 'tk-1351' : null,
+      folio: aplicado ? 1351 : null,
+      periodo: p.periodo,
+      conceptos: p.conceptos,
+      division: p.division,
+      motivo: motivo,
+      creadoEn: p.creadoEn,
+      aplicadoEn: aplicado ? ahora() : null,
+      reembolsadoEn: estado == EstadoPago.reembolsado ? ahora() : null,
+      recibidoCentavos: recibidoCentavos,
+      recibidoEn: recibidoCentavos == null ? null : ahora(),
+      aDevolverCentavos: aDevolverCentavos,
+      claveRastreo: claveRastreo,
+    );
   }
 
   /// Mismas reglas que la API: 8 o mas caracteres y un numero.

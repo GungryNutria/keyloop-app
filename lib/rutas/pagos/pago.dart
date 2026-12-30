@@ -24,6 +24,7 @@ import 'cancelar.dart';
 import 'desenlaces.dart';
 import 'logica.dart';
 import 'referencia.dart';
+import 'resultado.dart';
 
 /// Un pago: los datos para transferir mientras se espera y, después, en qué quedó. El
 /// estado sale siempre de la API. Se consulta al abrir, al volver a la app y cada tanto
@@ -47,7 +48,7 @@ class PagoPantalla extends StatefulWidget {
 
 class _PagoPantallaState extends State<PagoPantalla> {
   /// La sesión con la que se abrió: una respuesta que llegue ya con otra no se muestra.
-  late final String? _token = widget.sesion.token;
+  late final Quien _quien;
 
   PagoEnLinea? _pago;
   DateTime? _revisado;
@@ -82,6 +83,7 @@ class _PagoPantallaState extends State<PagoPantalla> {
   @override
   void initState() {
     super.initState();
+    _quien = widget.sesion.quien;
     _ciclo = AppLifecycleListener(
       onHide: () {
         _enFondo = true;
@@ -132,7 +134,7 @@ class _PagoPantallaState extends State<PagoPantalla> {
       pedir(),
       if (seVe) Future<void>.delayed(_minimoRevisando),
     ]);
-    if (!mounted || mio != _turno || widget.sesion.token != _token) return;
+    if (!mounted || mio != _turno || widget.sesion.quien != _quien) return;
     if (llego case final p?) return _poner(p);
     setState(() {
       _revisando = false;
@@ -184,7 +186,7 @@ class _PagoPantallaState extends State<PagoPantalla> {
       id: widget.id,
     );
     _preguntando = false;
-    if (!mounted || !sigueAbierta || widget.sesion.token != _token) return;
+    if (!mounted || !sigueAbierta || widget.sesion.quien != _quien) return;
     p == null ? _consultar() : _poner(p);
   }
 

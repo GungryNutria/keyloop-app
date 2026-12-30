@@ -104,6 +104,9 @@ enum FinDeSesion {
   sinTitulares,
 }
 
+/// Con qué sesión y de qué ficha.
+typedef Quien = ({String? token, String? titular});
+
 /// Único estado compartido de la app. El token vive en el almacén seguro hasta
 /// salir o hasta que la API lo rechaza: la app no lleva la cuenta del vencimiento
 /// (7 días sin uso, 30 como máximo), lo decide el servidor.
@@ -116,6 +119,9 @@ class Sesion extends ChangeNotifier {
   EstadoSesion estado = EstadoSesion.iniciando;
   String? token;
   Yo? yo;
+
+  /// Se compara antes y después de cada espera en lo que es de una sola ficha.
+  Quien get quien => (token: token, titular: yo?.titularActivoId);
   ErrorApi? errorArranque;
   FinDeSesion fin = FinDeSesion.ninguno;
 
