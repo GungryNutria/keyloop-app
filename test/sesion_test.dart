@@ -269,6 +269,18 @@ void main() {
         expect(s.fin, isNot(FinDeSesion.salida));
       });
 
+      test('SIN_TITULARES al preguntar por la cuenta tampoco', () async {
+        api.fallas['eliminarCuenta'] = ErrorApi(
+          estado: 502,
+          codigo: 'ERROR',
+          mensaje: 'x',
+        );
+        api.fallas['yo'] = _error401('SIN_TITULARES');
+        await expectLater(s.eliminarCuenta('x'), throwsA(isA<ErrorApi>()));
+        expect(s.fin, isNot(FinDeSesion.salida));
+        expect(almacen.duda, isNull);
+      });
+
       test('una contraseña incorrecta la quita: la cuenta existe', () async {
         api.fallas['eliminarCuenta'] = _error401('CONTRASENA_INCORRECTA');
         await expectLater(s.eliminarCuenta('x'), throwsA(isA<ErrorApi>()));
