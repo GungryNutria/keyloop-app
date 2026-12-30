@@ -8,6 +8,7 @@ import 'package:keyloop_app/api/modelos.dart';
 import 'package:keyloop_app/api/modelos_pagos.dart';
 import 'package:keyloop_app/comun/textos.dart';
 import 'package:keyloop_app/comun/visor_pdf.dart';
+import 'package:keyloop_app/rutas/tickets/tickets.dart';
 import 'package:keyloop_app/sesion/sesion.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -442,6 +443,23 @@ void main() {
       api.puerta.complete();
       await tester.pumpAndSettle();
       expect(enEntrar, findsOneWidget);
+      expect(visor.hechos, isEmpty);
+    });
+
+    testWidgets('si ya es otra sesión de la misma ficha, no se abre', (
+      tester,
+    ) async {
+      final api = _Lenta();
+      final visor = VisorFalso();
+      await abrir(tester, api: api, visor: visor, alto: 900);
+      final sesion = tester
+          .widget<TicketsPantalla>(find.byType(TicketsPantalla))
+          .sesion;
+      await tester.tap(boton(_verPdf));
+      await tester.pump();
+      sesion.token = 'otra';
+      api.puerta.complete();
+      await tester.pumpAndSettle();
       expect(visor.hechos, isEmpty);
     });
 

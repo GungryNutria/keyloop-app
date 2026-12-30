@@ -13,8 +13,16 @@ import '../../tema/tokens.dart';
 /// "Lo que debes hoy": el total, cómo pagarlo, el desglose y lo que está en revisión.
 /// Todos los importes son los de la API.
 class LoQueDebes extends StatelessWidget {
-  const LoQueDebes({super.key, required this.adeudo, required this.tags});
+  const LoQueDebes({
+    super.key,
+    required this.adeudo,
+    required this.tags,
+    required this.comoPagar,
+  });
   final Adeudo adeudo;
+
+  /// Cómo se paga, debajo del total. Puede no pintar nada.
+  final Widget comoPagar;
 
   /// Para nombrar el vehículo de cada TAG; vacía mientras no llegan.
   final List<TagResidente> tags;
@@ -62,13 +70,8 @@ class LoQueDebes extends StatelessWidget {
                   : 'Estás al corriente.',
               style: Estilos.apoyo,
             ),
+            comoPagar,
             if (debe) ...[
-              const SizedBox(height: Tk.md),
-              // T-6 pone aquí el pago en línea. La caja siempre recibe el pago.
-              const AyudaDeCaja(
-                'Para pagar, acércate a la caja.',
-                enTarjeta: true,
-              ),
               const SizedBox(height: Tk.xs),
               _Desglose(adeudo: adeudo, tags: tags),
             ],
@@ -235,8 +238,11 @@ class _EnRevision extends StatelessWidget {
 
 /// El estado de la casa en una privada que cobra por casa. Solo sale si la casa debe.
 class TarjetaCasa extends StatelessWidget {
-  const TarjetaCasa(this.concepto, {super.key});
+  const TarjetaCasa(this.concepto, {super.key, this.enLinea = false});
   final ConceptoAdeudo concepto;
+
+  /// La cuota se puede pagar en la app.
+  final bool enLinea;
 
   @override
   Widget build(BuildContext context) => Tarjeta(
@@ -244,7 +250,10 @@ class TarjetaCasa extends StatelessWidget {
     accion: Etiqueta(etiquetaDeCobranza(concepto.estadoCobranza)),
     child: Padding(
       padding: const EdgeInsets.all(Tk.lg),
-      child: Text(fraseDeLaCasa(concepto), style: Estilos.cuerpo),
+      child: Text(
+        fraseDeLaCasa(concepto, enLinea: enLinea),
+        style: Estilos.cuerpo,
+      ),
     ),
   );
 }

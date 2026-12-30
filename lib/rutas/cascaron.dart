@@ -116,3 +116,47 @@ class _PestanaState extends State<Pestana> {
     ),
   );
 }
+
+/// Una pantalla de dinero que se abre encima: es solo de la ficha con la que se abrió.
+/// Si la sesión pasa a otra, deja de verse de inmediato y se vuelve a Inicio.
+class DelTitular extends StatefulWidget {
+  const DelTitular({super.key, required this.sesion, required this.child});
+  final Sesion sesion;
+  final Widget child;
+
+  @override
+  State<DelTitular> createState() => _DelTitularState();
+}
+
+class _DelTitularState extends State<DelTitular> {
+  late final String? _titular;
+
+  @override
+  void initState() {
+    super.initState();
+    _titular = widget.sesion.yo?.titularActivoId;
+    widget.sesion.addListener(_alCambiar);
+  }
+
+  @override
+  void dispose() {
+    widget.sesion.removeListener(_alCambiar);
+    super.dispose();
+  }
+
+  bool get _esOtro => widget.sesion.yo?.titularActivoId != _titular;
+
+  void _alCambiar() {
+    if (!_esOtro) return;
+    setState(() {});
+    // Sin sesión o sin titular elegido, el router ya lleva a otra parte.
+    if (widget.sesion.estado != EstadoSesion.activa) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.go('/tags');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _esOtro ? const Scaffold() : widget.child;
+}

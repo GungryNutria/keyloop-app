@@ -52,7 +52,7 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
         _borrando = false;
         _error = e.codigo == 'CONTRASENA_INCORRECTA'
             ? mensajeContrasenaIncorrecta
-            : widget.sesion.eliminacionIncierta
+            : widget.sesion.eliminacionIncierta && e.estado != 429
             ? 'No sabemos si tu cuenta se eliminó. Reintenta cuando tengas señal.'
             : mensajeDeError(e);
       });

@@ -309,6 +309,74 @@ void main() {
       expect(almacen.token, isNull);
     });
 
+    group('eliminar la cuenta', () {
+      late Completer<http.Response> borrado;
+      late Future<void> pedido;
+      setUp(() async {
+        s.celular = '0000000001';
+        await s.entrar(_sesionDe('viejo'));
+        await almacen.guardarCelular('0000000001');
+        borrado = pendiente('/cuenta/eliminar');
+        pedido = s.eliminarCuenta('x');
+        await pumpEventQueue();
+        // Otra petición se entera antes de que la cuenta ya no existe.
+        s.expulsar(_error401('NO_AUTENTICADO'));
+        await pumpEventQueue();
+      });
+
+      void sinRastro() {
+        expect(s.fin, FinDeSesion.salida);
+        expect(s.celular, isEmpty);
+        expect(almacen.celular, isNull);
+        expect(almacen.token, isNull);
+      }
+
+      test(
+        'un 401 que llega antes que su respuesta no la da por vencida',
+        () async {
+          borrado.complete(http.Response('', 204));
+          await pedido;
+          sinRastro();
+        },
+      );
+
+      test('tampoco si además se pierde la respuesta', () async {
+        borrado.completeError(http.ClientException('sin red'));
+        await pedido;
+        sinRastro();
+      });
+
+      test('si la API la rechazó, sí era una sesión vencida', () async {
+        borrado.complete(_respuesta(401, _noAutenticado));
+        await pedido;
+        expect(s.fin, FinDeSesion.vencida);
+        expect(almacen.celular, isNotNull);
+      });
+
+      for (final (nombre, contestar) in [
+        (
+          'un 204',
+          (Completer<http.Response> c) => c.complete(http.Response('', 204)),
+        ),
+        (
+          'una respuesta perdida',
+          (Completer<http.Response> c) =>
+              c.completeError(http.ClientException('x')),
+        ),
+      ]) {
+        test('$nombre tardío no toca la sesión nueva', () async {
+          await s.entrar(_sesionDe('nuevo'));
+          await almacen.guardarCelular('0000000002');
+          contestar(borrado);
+          await pedido;
+          expect(s.estado, EstadoSesion.activa);
+          expect(s.token, 'nuevo');
+          expect(almacen.token, 'nuevo');
+          expect(almacen.celular, '0000000002');
+        });
+      }
+    });
+
     for (final (nombre, ruta, pedir) in [
       (
         'aceptar el aviso',

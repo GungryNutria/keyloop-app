@@ -18,6 +18,8 @@ import 'inicio/inicio.dart';
 import 'legales/aceptar.dart';
 import 'legales/documento.dart';
 import 'legales/legales.dart';
+import 'pagos/pagar.dart';
+import 'pagos/pago.dart';
 import 'perfil/cambiar_contrasena.dart';
 import 'perfil/perfil.dart';
 import 'tickets/tickets.dart';
@@ -37,8 +39,8 @@ bool _esDeLaCuenta(String ruta) =>
 
 /// La redirección sale de la sesión: sin ella todo lleva a Entrar; con ella manda
 /// primero lo que la API exige ([Sesion.compuerta]) y después el resto. Con sesión hay
-/// cuatro pestañas que conservan su estado (`StatefulShellRoute`); Detalle del TAG y
-/// Completar se abren encima, sin la barra de pestañas.
+/// cuatro pestañas que conservan su estado (`StatefulShellRoute`); Pagar, Tu pago,
+/// Detalle del TAG y Completar se abren encima, sin la barra de pestañas.
 GoRouter crearRouter({
   required Sesion sesion,
   required Datos datos,
@@ -82,6 +84,7 @@ GoRouter crearRouter({
     return _esDeLaCuenta(ruta) || ruta == _elegir ? null : '/tags';
   }
 
+  final raiz = GlobalKey<NavigatorState>();
   final desplazamientos = [for (var i = 0; i < 4; i++) ScrollController()];
   Widget pestana(int i, Widget pantalla) => Pestana(
     sesion: sesion,
@@ -90,6 +93,7 @@ GoRouter crearRouter({
   );
 
   final router = GoRouter(
+    navigatorKey: raiz,
     initialLocation: '/arranque',
     refreshListenable: sesion,
     redirect: (context, estado) => redirigir(estado),
@@ -146,6 +150,38 @@ GoRouter crearRouter({
                 path: '/tags',
                 builder: (_, _) =>
                     pestana(0, InicioPantalla(sesion: sesion, datos: datos)),
+                // Hijas de Inicio y no sueltas: volver de ellas lleva siempre ahí, con
+                // la flecha, el gesto o el botón del sistema.
+                routes: [
+                  GoRoute(
+                    path: 'pagar',
+                    parentNavigatorKey: raiz,
+                    builder: (_, estado) => DelTitular(
+                      sesion: sesion,
+                      child: PagarPantalla(
+                        sesion: sesion,
+                        datos: datos,
+                        anual: [
+                          ...?estado.uri.queryParameters['anual']?.split(','),
+                        ],
+                      ),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'pago/:id',
+                    parentNavigatorKey: raiz,
+                    builder: (_, estado) => DelTitular(
+                      key: ValueKey(estado.pathParameters['id']),
+                      sesion: sesion,
+                      child: PagoPantalla(
+                        id: estado.pathParameters['id']!,
+                        sesion: sesion,
+                        datos: datos,
+                        visor: visor,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

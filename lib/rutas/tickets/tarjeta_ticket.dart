@@ -1,22 +1,16 @@
-import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/cliente.dart';
-import '../../api/modelos.dart';
 import '../../api/modelos_pagos.dart';
 import '../../comun/boton_principal.dart';
-import '../../comun/errores.dart';
 import '../../comun/formato.dart';
-import '../../comun/piezas.dart';
-import '../../comun/sigue_abierta.dart';
 import '../../comun/textos.dart';
 import '../../comun/visor_pdf.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
-
-enum _Accion { ver, compartir }
+import 'descarga_ticket.dart';
 
 /// Un ticket, con su PDF para abrirlo o compartirlo.
 class TarjetaTicket extends StatefulWidget {
@@ -36,84 +30,35 @@ class TarjetaTicket extends StatefulWidget {
   State<TarjetaTicket> createState() => _TarjetaTicketState();
 }
 
-class _TarjetaTicketState extends State<TarjetaTicket> {
-  /// Solo se abre el último PDF que se pidió, sea del ticket que sea.
-  static int _ultimo = 0;
+class _TarjetaTicketState extends State<TarjetaTicket> with DescargaTicket {
+  @override
+  Sesion get sesion => widget.sesion;
+  @override
+  ApiResidente get api => widget.api;
+  @override
+  VisorPdf get visor => widget.visor;
 
-  /// La que está descargando.
-  _Accion? _enCurso;
-  String? _error;
-  bool _sinVisor = false;
-
-  Future<void> _descargar(_Accion accion) async {
-    final ticket = widget.ticket;
-    final sesion = widget.sesion;
-    final titular = sesion.yo?.titularActivoId;
-    final token = sesion.token;
-    final mio = ++_ultimo;
-    setState(() {
-      _enCurso = accion;
-      _error = null;
-      _sinVisor = false;
-    });
-    String? error;
-    var sinVisor = false;
-    try {
-      final pdf = await widget.api.ticketPdf(ticket.id);
-      // Si ya salió, cambió de titular, se fue a otra pantalla o pidió otro ticket, el
-      // PDF ni se escribe.
-      bool vigente() =>
-          mounted &&
-          mio == _ultimo &&
-          sigueAbierta &&
-          TickerMode.valuesOf(context).enabled &&
-          sesion.token == token &&
-          sesion.yo?.titularActivoId == titular;
-      final nombre = 'ticket-${ticket.folio}.pdf';
-      if (vigente()) {
-        final ver = accion == _Accion.ver;
-        final abierto = ver && await widget.visor.ver(pdf, nombre);
-        if (!abierto && vigente()) {
-          sinVisor = ver;
-          await widget.visor.compartir(pdf, nombre);
-        }
-      }
-    } on ErrorApi catch (e) {
-      // El 401 y el 409 de los documentos llevan a otra pantalla, que lo explica.
-      if (!e.noAutorizado && e.compuerta == null) {
-        error = e.codigo == ErrorApi.respuestaInvalidaCodigo
-            ? 'No se pudo descargar.'
-            : mensajeDeError(e);
-      }
-    } on PlatformException {
-      error = 'No se pudo abrir el PDF. Reintenta.';
-    }
-    if (!mounted) return;
-    setState(() {
-      _enCurso = null;
-      _error = error;
-      _sinVisor = sinVisor;
-    });
-  }
+  VoidCallback? _al(AccionTicket accion) => enCurso == null
+      ? () => descargar(accion, widget.ticket.id, widget.ticket.folio)
+      : null;
 
   @override
   Widget build(BuildContext context) {
     final t = widget.ticket;
-    final libre = _enCurso == null;
     final enIphone = Theme.of(context).platform == TargetPlatform.iOS;
     final botones = [
       BotonContorno(
         'Ver PDF',
         etiqueta: 'Ver el PDF del ticket ${t.folio}',
-        ocupado: _enCurso == _Accion.ver,
-        alTocar: libre ? () => _descargar(_Accion.ver) : null,
+        ocupado: enCurso == AccionTicket.ver,
+        alTocar: _al(AccionTicket.ver),
       ),
       BotonContorno(
         'Compartir',
         icono: enIphone ? Symbols.ios_share : Symbols.share,
         etiqueta: 'Compartir el PDF del ticket ${t.folio}',
-        ocupado: _enCurso == _Accion.compartir,
-        alTocar: libre ? () => _descargar(_Accion.compartir) : null,
+        ocupado: enCurso == AccionTicket.compartir,
+        alTocar: _al(AccionTicket.compartir),
       ),
     ];
     return Card(
@@ -131,17 +76,7 @@ class _TarjetaTicketState extends State<TarjetaTicket> {
                 spacing: Tk.sm,
                 children: [for (final b in botones) Expanded(child: b)],
               ),
-            if (_error case final error?) ErrorEnLinea(error),
-            if (_sinVisor)
-              Semantics(
-                container: true,
-                liveRegion: true,
-                child: Text(
-                  'No encontramos una app para abrir el PDF. Puedes compartirlo '
-                  'o guardarlo.',
-                  style: Estilos.apoyo,
-                ),
-              ),
+            ...resultadoDeDescarga(),
           ],
         ),
       ),

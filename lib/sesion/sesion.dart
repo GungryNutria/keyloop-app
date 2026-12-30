@@ -104,6 +104,9 @@ enum FinDeSesion {
   sinTitulares,
 }
 
+/// Con qué sesión y de qué ficha.
+typedef Quien = ({String? token, String? titular});
+
 /// Único estado compartido de la app. El token vive en el almacén seguro hasta
 /// salir o hasta que la API lo rechaza: la app no lleva la cuenta del vencimiento
 /// (7 días sin uso, 30 como máximo), lo decide el servidor.
@@ -116,6 +119,9 @@ class Sesion extends ChangeNotifier {
   EstadoSesion estado = EstadoSesion.iniciando;
   String? token;
   Yo? yo;
+
+  /// Se compara antes y después de cada espera en lo que es de una sola ficha.
+  Quien get quien => (token: token, titular: yo?.titularActivoId);
   ErrorApi? errorArranque;
   FinDeSesion fin = FinDeSesion.ninguno;
 
@@ -250,14 +256,18 @@ class Sesion extends ChangeNotifier {
     try {
       await api.eliminarCuenta(contrasena);
     } on ErrorApi catch (e) {
-      if (token != antes) return;
-      if (e.resultadoIncierto) {
+      if (token != antes && !(token == null && e.resultadoIncierto)) return;
+      if (token == null) {
+        // Otra petición ya recibió el 401 de una cuenta que no existe.
+      } else if (e.resultadoIncierto) {
         if (!await _seElimino(antes)) rethrow;
       } else if (!eliminacionIncierta || !e.noAutorizado) {
         rethrow;
       }
     }
-    if (token == antes) await cuentaEliminada();
+    // Sin token también: el 401 de otra petición pudo llegar antes que esta respuesta,
+    // y dejó el celular y «Tu sesión venció». Una sesión nueva no se toca.
+    if (token == antes || token == null) await cuentaEliminada();
   }
 
   Future<bool> _seElimino(String? antes) async {

@@ -106,10 +106,13 @@ class Adeudo {
 
   bool get debe => totalCentavos > 0;
 
-  /// La mensualidad que debe ese TAG, si debe.
-  ConceptoAdeudo? conceptoDe(TagResidente t) => conceptos
-      .where((c) => c.tipo == TipoConcepto.mensual && c.tagId == t.id)
-      .firstOrNull;
+  /// Lo que debe ese TAG, si debe. Casi siempre es su mensualidad, pero cualquier
+  /// concepto suyo cuenta: con uno que no se conoce tampoco "No debes nada".
+  ConceptoAdeudo? conceptoDe(TagResidente t) {
+    final suyos = conceptos.where((c) => c.tagId == t.id);
+    return suyos.where((c) => c.tipo == TipoConcepto.mensual).firstOrNull ??
+        suyos.firstOrNull;
+  }
 
   /// La cuota de la casa, si la debe.
   ConceptoAdeudo? get casa =>

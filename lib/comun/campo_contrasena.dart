@@ -43,6 +43,8 @@ class CampoContrasena extends StatefulWidget {
 class _CampoContrasenaState extends State<CampoContrasena> {
   bool _ver = false;
 
+  void _alternar() => setState(() => _ver = !_ver);
+
   @override
   Widget build(BuildContext context) {
     return Campo(
@@ -63,9 +65,10 @@ class _CampoContrasenaState extends State<CampoContrasena> {
       sufijo: Semantics(
         button: true,
         label: '${_ver ? 'Ocultar' : 'Mostrar'} ${widget.ojo}',
+        onTap: _alternar,
         excludeSemantics: true,
         child: TextButton.icon(
-          onPressed: () => setState(() => _ver = !_ver),
+          onPressed: _alternar,
           icon: Icon(
             _ver ? Symbols.visibility_off : Symbols.visibility,
             size: 20,

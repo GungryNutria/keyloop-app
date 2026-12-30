@@ -116,12 +116,17 @@ class _Boton extends StatelessWidget {
 
 /// Varias [FilaDato] separadas por una línea.
 class ListaDatos extends StatelessWidget {
-  const ListaDatos({super.key, required this.filas});
+  const ListaDatos({
+    super.key,
+    required this.filas,
+    this.margen = const EdgeInsets.symmetric(horizontal: Tk.lg),
+  });
   final List<Widget> filas;
+  final EdgeInsets margen;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Tk.lg),
+    padding: margen,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

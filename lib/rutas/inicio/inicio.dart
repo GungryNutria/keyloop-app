@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/cliente.dart';
 import '../../api/modelos.dart';
 import '../../api/modelos_pagos.dart';
+import '../../comun/al_volver.dart';
 import '../../comun/carga.dart';
 import '../../comun/esqueleto.dart';
 import '../../comun/formato.dart';
@@ -17,6 +18,8 @@ import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
 import '../datos.dart';
+import '../pagos/como_pagar.dart';
+import '../pagos/oferta.dart';
 import 'lo_que_debes.dart';
 import 'tarjetas.dart';
 
@@ -39,23 +42,37 @@ class InicioPantalla extends StatefulWidget {
   State<InicioPantalla> createState() => _InicioPantallaState();
 }
 
-class _InicioPantallaState extends State<InicioPantalla> with ConCargadores {
-  late final _inicio = Cargador<Inicio>(() => widget.datos.api.inicio());
+class _InicioPantallaState extends State<InicioPantalla>
+    with ConCargadores, AlVolver {
+  late final _inicio = Cargador<Inicio>(
+    () => _pidiendo = widget.datos.api.inicio(),
+  );
   late final _adeudo = Cargador<Adeudo>(() => widget.datos.api.adeudo());
+  late final _oferta = Cargador<Oferta>(
+    () => pedirOferta(widget.datos.api, () => _pidiendo),
+  );
 
+  /// El inicio que se está pidiendo: dice si la privada tiene pagos en línea.
+  late Future<Inicio> _pidiendo;
+
+  /// [_oferta] va después de [_inicio], que pone [_pidiendo].
   @override
-  List<Cargador> get cargadores => [_inicio, _adeudo];
+  List<Cargador> get cargadores => [_inicio, _adeudo, _oferta];
 
   @override
   Listenable get recargarCon => widget.datos;
 
   @override
+  void alVolver() => recargar();
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.sesion, _inicio, _adeudo]),
+    listenable: Listenable.merge([widget.sesion, _inicio, _adeudo, _oferta]),
     builder: (context, _) {
       final titular = widget.sesion.yo?.titularActivo;
       final inicio = _inicio.datos;
       final casa = _adeudo.datos?.casa;
+      final enLinea = _oferta.datos?.enLinea ?? false;
       final faltantes = [
         for (final f in inicio?.faltantes ?? const <Faltante>[])
           if (f.campo.loCompletaElResidente) f,
@@ -81,22 +98,32 @@ class _InicioPantallaState extends State<InicioPantalla> with ConCargadores {
           Bloque<Adeudo>(
             cargador: _adeudo,
             textoError: 'No pudimos cargar lo que debes. Revisa tu conexión y reintenta.',
-            constructor: (_, adeudo) =>
-                LoQueDebes(adeudo: adeudo, tags: inicio?.tags ?? const []),
+            constructor: (_, adeudo) => LoQueDebes(
+              adeudo: adeudo,
+              tags: inicio?.tags ?? const [],
+              comoPagar: ComoPagar(oferta: _oferta, debe: adeudo.debe),
+            ),
           ),
-          if (casa != null) TarjetaCasa(casa),
+          if (casa != null) TarjetaCasa(casa, enLinea: enLinea),
           if (faltantes.isNotEmpty) _AvisoFaltantes(faltantes: faltantes),
           _TituloTags(cuantos: inicio?.tags.length),
           Bloque<Inicio>(
             cargador: _inicio,
             textoError:
                 'No pudimos cargar tus TAGs. Revisa tu conexión y reintenta.',
+            alReintentar: () {
+              _inicio.recargar();
+              _oferta.recargar();
+            },
             esqueleto: const Column(
               spacing: Tk.md,
               children: [EsqueletoTarjeta(), EsqueletoTarjeta()],
             ),
-            constructor: (_, inicio) =>
-                _Tags(tags: inicio.tags, adeudo: _adeudo.datos),
+            constructor: (_, inicio) => _Tags(
+              tags: inicio.tags,
+              adeudo: _adeudo.datos,
+              enLinea: enLinea,
+            ),
           ),
         ],
       );
@@ -127,9 +154,14 @@ class _TituloTags extends StatelessWidget {
 
 /// En el orden de la API, como en el portal.
 class _Tags extends StatelessWidget {
-  const _Tags({required this.tags, required this.adeudo});
+  const _Tags({
+    required this.tags,
+    required this.adeudo,
+    required this.enLinea,
+  });
   final List<TagResidente> tags;
   final Adeudo? adeudo;
+  final bool enLinea;
 
   @override
   Widget build(BuildContext context) => tags.isEmpty
@@ -146,6 +178,7 @@ class _Tags extends StatelessWidget {
               TarjetaTag(
                 tag: tag,
                 adeudo: adeudo,
+                enLinea: enLinea,
                 alAbrir: () => context.push('/tags/${tag.id}'),
               ),
           ],

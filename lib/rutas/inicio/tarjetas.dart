@@ -78,8 +78,12 @@ class TarjetaTag extends StatelessWidget {
     required this.tag,
     required this.adeudo,
     required this.alAbrir,
+    this.enLinea = false,
   });
   final TagResidente tag;
+
+  /// Lo que debe se puede pagar en la app.
+  final bool enLinea;
 
   /// null mientras carga o si falló: entonces no se dice nada de lo que debe.
   final Adeudo? adeudo;
@@ -90,7 +94,12 @@ class TarjetaTag extends StatelessWidget {
     final concepto = adeudo?.conceptoDe(tag);
     final enRevision = adeudo?.estaEnRevision(tag) ?? false;
     final etiquetas = etiquetasDelTag(tag, enRevision: enRevision);
-    final frase = fraseDelTag(tag, concepto: concepto, enRevision: enRevision);
+    final frase = fraseDelTag(
+      tag,
+      concepto: concepto,
+      enRevision: enRevision,
+      enLinea: enLinea,
+    );
     final debe = adeudo == null
         ? null
         : loQueDebeElTag(tag, concepto: concepto, enRevision: enRevision);
