@@ -6,6 +6,7 @@ import '../../api/modelos.dart';
 import '../../comun/carga.dart';
 import '../../comun/falta_dato.dart';
 import '../../comun/formato.dart';
+import '../../comun/pantalla_entrada.dart';
 import '../../config.dart';
 import '../../sesion/sesion.dart';
 import '../../tema/tema.dart';
@@ -31,74 +32,44 @@ class _PerfilPantallaState extends State<PerfilPantalla> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Tk.lg, Tk.md, Tk.lg, Tk.md),
-            child: Semantics(
-              header: true,
-              child: Text('Perfil', style: Estilos.tituloBarra),
-            ),
-          ),
-          Expanded(
-            child: Carga<Perfil>(
-              cargar: widget.datos.api.perfil,
-              recargarCon: widget.datos,
-              tituloError: 'No pudimos cargar tu perfil.',
-              constructor: (context, p) => ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(Tk.lg, 0, Tk.lg, Tk.lg),
-                children: [
-                  _Datos(
-                    perfil: p,
-                    // REQ-R15, Q-R12: con más de un titular se puede cambiar sin cerrar sesión.
-                    alCambiarPrivada:
-                        (widget.sesion.yo?.titulares.length ?? 0) > 1
-                        ? () => context.push('/elegir-titular')
-                        : null,
-                  ),
-                  const SizedBox(height: Tk.md),
-                  Card(
-                    child: Column(
-                      children: [
-                        _Accion(
-                          'Cambiar contraseña',
-                          chevron: true,
-                          alToque: () => context.push('/perfil/contrasena'),
-                        ),
-                        const Divider(height: 1, color: Tk.hairline),
-                        _Accion(
-                          'Aviso de privacidad',
-                          chevron: true,
-                          alToque: () => context.push(TipoDocumento.aviso.ruta),
-                        ),
-                        const Divider(height: 1, color: Tk.hairline),
-                        _Accion('Cerrar sesión', alToque: widget.sesion.salir),
-                        const Divider(height: 1, color: Tk.hairline),
-                        _Accion(
-                          'Eliminar mi cuenta',
-                          peligro: true,
-                          alToque: _eliminar,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: Tk.lg),
-                  Center(
-                    child: Text(
-                      'InnovAccess ${Config.versionApp}',
-                      style: Estilos.apoyo,
-                    ),
-                  ),
-                ],
+    return Carga<Perfil>(
+      cargar: widget.datos.api.perfil,
+      recargarCon: widget.datos,
+      textoError: 'No pudimos cargar tus datos. Reintenta.',
+      encabezado: const TituloPantalla('Perfil'),
+      constructor: (context, p) => [
+        _Datos(
+          perfil: p,
+          // REQ-R15, Q-R12: con más de un titular se puede cambiar sin cerrar sesión.
+          alCambiarPrivada: (widget.sesion.yo?.titulares.length ?? 0) > 1
+              ? () => context.push('/elegir-titular')
+              : null,
+        ),
+        Card(
+          child: Column(
+            children: [
+              _Accion(
+                'Cambiar contraseña',
+                chevron: true,
+                alToque: () => context.push('/perfil/contrasena'),
               ),
-            ),
+              const Divider(height: 1, color: Tk.hairline),
+              _Accion(
+                'Aviso de privacidad',
+                chevron: true,
+                alToque: () => context.push(TipoDocumento.aviso.ruta),
+              ),
+              const Divider(height: 1, color: Tk.hairline),
+              _Accion('Cerrar sesión', alToque: widget.sesion.salir),
+              const Divider(height: 1, color: Tk.hairline),
+              _Accion('Eliminar mi cuenta', peligro: true, alToque: _eliminar),
+            ],
           ),
-        ],
-      ),
+        ),
+        Center(
+          child: Text('InnovAccess ${Config.versionApp}', style: Estilos.apoyo),
+        ),
+      ],
     );
   }
 }
@@ -110,45 +81,36 @@ class _Datos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const divisor = Divider(height: 1, color: Tk.hairline);
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Tk.lg),
-        child: Column(
-          children: [
-            FilaDato(etiqueta: 'Nombre', valor: perfil.nombre),
-            divisor,
-            FilaDato(etiqueta: 'Correo', valor: perfil.correo ?? '—'),
-            divisor,
-            FilaDato(
-              etiqueta: 'Celular',
-              valor: perfil.celular == null
-                  ? '—'
-                  : formatoCelular(perfil.celular!),
-            ),
-            divisor,
-            FilaDato(
-              etiqueta: 'Unidad',
-              valor: perfil.unidad.isEmpty ? '—' : perfil.unidad,
-            ),
-            divisor,
-            FilaDato(
-              etiqueta: 'Tenencia',
-              valor: switch (perfil.tenencia) {
-                Tenencia.propietario => 'Propietario',
-                Tenencia.inquilino => 'Inquilino',
-                null => null,
-              },
-              alCompletar: () => context.push('/completar/tenencia'),
-            ),
-            divisor,
-            FilaDato(
-              etiqueta: 'Privada',
-              valor: perfil.privada,
-              alCambiar: alCambiarPrivada,
-            ),
-          ],
-        ),
+      child: ListaDatos(
+        filas: [
+          FilaDato(etiqueta: 'Nombre', valor: perfil.nombre),
+          FilaDato(etiqueta: 'Correo', valor: perfil.correo ?? '—'),
+          FilaDato(
+            etiqueta: 'Celular',
+            valor: perfil.celular == null
+                ? '—'
+                : formatoCelular(perfil.celular!),
+          ),
+          FilaDato(
+            etiqueta: 'Unidad',
+            valor: perfil.unidad.isEmpty ? '—' : perfil.unidad,
+          ),
+          FilaDato(
+            etiqueta: 'Tenencia',
+            valor: switch (perfil.tenencia) {
+              Tenencia.propietario => 'Propietario',
+              Tenencia.inquilino => 'Inquilino',
+              null => null,
+            },
+            alCompletar: () => context.push('/completar/tenencia'),
+          ),
+          FilaDato(
+            etiqueta: 'Privada',
+            valor: perfil.privada,
+            alCambiar: alCambiarPrivada,
+          ),
+        ],
       ),
     );
   }

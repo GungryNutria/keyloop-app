@@ -11,7 +11,8 @@ final _ladaTecleada = RegExp(r'^(?:521?|04[45]|01|1)');
 
 String _sinEspacios(String s) => s.replaceAll(' ', '');
 
-bool _esUnaTecla(String anterior, String texto) {
+/// [texto] es [anterior] con un solo carácter de más: una tecla, no algo pegado.
+bool esUnaTecla(String anterior, String texto) {
   if (texto.length != anterior.length + 1) return false;
   var i = 0;
   while (i < anterior.length && anterior[i] == texto[i]) {
@@ -38,7 +39,7 @@ bool _esUnaTecla(String anterior, String texto) {
     d = d.substring(d.length - _digitos);
   }
   if (d.length <= _digitos) return (valor: d, noCabe: false);
-  final unaTecla = _esUnaTecla(anterior, _sinEspacios(texto));
+  final unaTecla = esUnaTecla(anterior, _sinEspacios(texto));
   // Un dígito más tras 10 que empiezan con la lada: se quita la lada y se sigue.
   if (unaTecla && _ladaTecleada.hasMatch(anterior)) {
     return (valor: d.replaceFirst(_ladaTecleada, ''), noCabe: false);

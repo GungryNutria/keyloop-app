@@ -35,6 +35,13 @@ class ClienteFalso implements ApiResidente {
   /// Si es true, Mis TAGs llega vacío (frame 17b).
   bool sinTags = false;
 
+  /// Si no son null, reemplazan los TAGs y el adeudo de la cuenta: para ver un estado.
+  List<TagResidente>? tags;
+  Adeudo? loQueDebe;
+
+  /// Si es true, la privada ofrece pagar en línea.
+  bool pagosEnLinea = false;
+
   /// Si es true, completar un dato responde 409 `DATO_YA_CAPTURADO` (alguien más lo capturó).
   bool datoYaCapturado = false;
 
@@ -329,8 +336,9 @@ class ClienteFalso implements ApiResidente {
       nombre: c.nombre,
       privada: c.titular.privada.nombre,
       tieneLogo: false,
+      pagosEnLinea: pagosEnLinea,
       faltantes: c.faltantes(),
-      tags: sinTags ? const [] : c.tags,
+      tags: sinTags ? const [] : tags ?? c.tags,
     );
   }
 
@@ -339,7 +347,7 @@ class ClienteFalso implements ApiResidente {
     await _paso('tag');
     final c = _conDatos;
     // Un TAG ajeno se comporta igual que un id inventado (AC-UX-R17).
-    final t = c.tags.where((t) => t.id == id).firstOrNull;
+    final t = (tags ?? c.tags).where((t) => t.id == id).firstOrNull;
     if (t == null) throw _noEncontrado();
     return TagDetalle(
       tag: t,
@@ -468,17 +476,13 @@ class ClienteFalso implements ApiResidente {
     _sesiones.clear();
   }
 
-  // Dinero: sin adeudo ni tickets. Los datos de prueba de cada pantalla llegan con ella.
+  // Dinero: sin tickets ni pagos. Sus datos de prueba llegan con cada pantalla.
 
   @override
   Future<Adeudo> adeudo() async {
     await _paso('adeudo');
-    return const Adeudo(
-      conceptos: [],
-      subtotalCentavos: 0,
-      ivaCentavos: 0,
-      totalCentavos: 0,
-    );
+    final c = _conDatos;
+    return loQueDebe ?? (sinTags ? _sinAdeudo : c.adeudo);
   }
 
   @override
@@ -546,6 +550,13 @@ class ClienteFalso implements ApiResidente {
   /// "0000000003" -> `••• ••• 0003`, como la API.
 }
 
+const _sinAdeudo = Adeudo(
+  conceptos: [],
+  subtotalCentavos: 0,
+  ivaCentavos: 0,
+  totalCentavos: 0,
+);
+
 extension on List<VehiculoResidente> {
   int indexWhereId(String id) => indexWhere((v) => v.id == id);
 }
@@ -562,6 +573,7 @@ class _Cuenta {
     required this.pagos,
     this.contrasena,
     this.tenencia,
+    this.adeudo = _sinAdeudo,
   });
 
   final String celular;
@@ -572,6 +584,7 @@ class _Cuenta {
   final List<TagResidente> tags;
   final List<VehiculoResidente> vehiculos;
   final Map<String, List<PagoResidente>> pagos;
+  final Adeudo adeudo;
   String? contrasena;
   bool aceptaAvisos = false;
   Tenencia? tenencia;
@@ -625,6 +638,36 @@ class _Cuenta {
       ),
       contrasena: ClienteFalso.contrasenaMaria,
       tenencia: Tenencia.propietario,
+      adeudo: const Adeudo(
+        conceptos: [
+          ConceptoAdeudo(
+            tipo: TipoConcepto.mensual,
+            tagId: 'tag-10000001',
+            numero: '10000001',
+            desdeMes: '2026-12',
+            hastaMes: '2026-12',
+            meses: 1,
+            estadoCobranza: EstadoCobranza.moroso,
+            ultimoDiaPago: '2026-12-25',
+            precioUnitarioCentavos: 50000,
+            importeCentavos: 50000,
+          ),
+          ConceptoAdeudo(
+            tipo: TipoConcepto.mensual,
+            tagId: 'tag-10000002',
+            numero: '10000002',
+            desdeMes: '2026-10',
+            hastaMes: '2026-12',
+            meses: 3,
+            estadoCobranza: EstadoCobranza.suspender,
+            precioUnitarioCentavos: 50000,
+            importeCentavos: 150000,
+          ),
+        ],
+        subtotalCentavos: 200000,
+        ivaCentavos: 0,
+        totalCentavos: 200000,
+      ),
       tags: const [
         TagResidente(
           id: 'tag-10000001',

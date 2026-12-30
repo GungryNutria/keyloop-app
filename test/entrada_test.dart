@@ -642,7 +642,12 @@ void main() {
     await abrirApp(tester);
     expect(SystemChrome.latestStyle, SystemUiOverlayStyle.light);
     await entrarComoMaria(tester);
+    expect(SystemChrome.latestStyle, SystemUiOverlayStyle.light);
+    await tocarEn(tester, find.text('1000 0001'));
     expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+    await tester.tap(find.byTooltip('Atrás'));
+    await tester.pumpAndSettle();
+    expect(SystemChrome.latestStyle, SystemUiOverlayStyle.light);
   });
 
   testWidgets('la marca es InnovAccess y se lee en voz alta', (tester) async {

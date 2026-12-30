@@ -8,7 +8,7 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 - `lib/sesion/` — token, estado de la sesión y compuertas de la API
 - `lib/comun/` — piezas compartidas, formatos y textos
 - `lib/tema/` — tokens y tema Material 3
-- `lib/rutas/` — router y pantallas; `legales/` tiene los documentos, sus casillas y Volver a aceptar
+- `lib/rutas/` — router y pantallas; `inicio/` tiene lo que debes, los TAGs y su detalle; `legales/` tiene los documentos, sus casillas y Volver a aceptar
 - `test/` — unitarias y de widgets; `ayudas.dart` abre la app con el cliente falso
 
 ## Commands
@@ -31,6 +31,7 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 - Código, comentarios y textos en español. Los widgets se importan de `package:material_ui/material_ui.dart`, no de `package:flutter/material.dart`.
 - Estado con `ChangeNotifier`; sin librería de estado ni generación de código.
 - Todo error de la API llega a las pantallas como `ErrorApi`. Una ruta nueva se agrega en `ApiResidente`, `ClienteHttp` y `ClienteFalso`, con una prueba que verifica método, ruta y cuerpo.
+- Una pantalla con datos usa `Carga` (un bloque) o `ConCargadores` con un `Bloque` por petición (`lib/comun/carga.dart`): traen carga, error con reintento, jalar y aviso si falla al actualizar.
 - Los montos salen de la API, en centavos; la app no calcula importes.
 - El token nunca va a logs ni a mensajes de error. Pruebas y capturas solo con datos ficticios.
 
@@ -41,6 +42,7 @@ App Flutter de residentes de Keyloop, para iPhone y Android (solo celulares). Co
 - La app entra sin código de verificación (`CODIGO_MODO=ninguno` en la API) → Do instead: ante un `siguiente` que no conoce muestra el error con reintento (`Siguiente.desconocido`); no agregues pantallas de código.
 - Una respuesta tardía puede abrir la sesión de otra persona; `mounted` sigue en `true` durante la animación de salida → Do instead: tras un `await` que abre o cambia la sesión, comprueba que la ruta siga activa (`sigueAbierta`).
 - MOROSO se muestra "Al corriente" y SUSPENDER, "Moroso" → Do instead: usa `lib/comun/textos.dart`, que copia las palabras del portal.
+- Al cambiar de titular se verían los datos del otro mientras carga → Do instead: envuelve cada pestaña con `pestana()` en `router.dart`; la vacía sola.
 - La app no arranca contra producción (`config.dart`) → Do instead: usa desarrollo, una API local o `--dart-define=USAR_FALSO=true`.
 - Xcode puede escribir tu equipo de firma en `project.pbxproj` → Do instead: descarta ese cambio antes del commit.
 

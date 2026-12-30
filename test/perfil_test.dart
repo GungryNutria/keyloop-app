@@ -48,7 +48,7 @@ void main() {
       expect(find.text('Ana Prueba'), findsOneWidget);
       expect(find.text('00 0000 0002'), findsOneWidget);
       expect(find.text('Calle Uno · Torre B · 204'), findsOneWidget);
-      expect(find.text('Demo Norte'), findsOneWidget);
+      expect(find.text('Demo Norte'), findsNWidgets(2)); // y en la barra
       expect(find.text('Falta dato'), findsOneWidget); // tenencia
       expect(find.text('Completar'), findsOneWidget);
 
@@ -92,10 +92,10 @@ void main() {
       // Entra sin titular activo: elige Demo Norte.
       expect(find.text('Elige qué ver'), findsOneWidget);
       await tocar(tester, 'Demo Norte · Unidad Calle Uno · Torre A · 101');
-      expect(find.text('10000001'), findsOneWidget);
+      expect(find.text('1000 0001'), findsOneWidget);
 
       await tocar(tester, 'Perfil');
-      expect(find.text('Demo Norte'), findsOneWidget);
+      expect(find.text('Demo Norte'), findsNWidgets(2)); // y en la barra
       await tocar(tester, 'Cambiar');
       expect(find.text('Elige qué ver'), findsOneWidget);
 
@@ -103,12 +103,12 @@ void main() {
       expect(find.text('Elige qué ver'), findsNothing);
       expect(find.text('Hola, María'), findsOneWidget);
       expect(find.text('Demo Sur'), findsOneWidget);
-      expect(find.text('10000007'), findsOneWidget);
-      expect(find.text('10000001'), findsNothing);
+      expect(find.text('1000 0007'), findsOneWidget);
+      expect(find.text('1000 0001'), findsNothing);
 
       // Recordado: el Perfil ya habla de Demo Sur y /residente/yo lo confirma.
       await tocar(tester, 'Perfil');
-      expect(find.text('Demo Sur'), findsOneWidget);
+      expect(find.text('Demo Sur'), findsNWidgets(2)); // y en la barra
       expect((await api.yo()).titularActivoId, 'tit-maria-sur');
       expect(api.llamadas, contains('elegirTitular'));
     },
@@ -183,7 +183,7 @@ void main() {
     api.puerta.complete();
     await tester.pumpAndSettle();
     expect(find.text('Cerrar sesión'), findsOneWidget);
-    expect(find.text('Demo Sur'), findsOneWidget);
+    expect(find.text('Demo Sur'), findsNWidgets(2)); // y en la barra
   });
 
   testWidgets('mientras se elimina la cuenta, el diálogo no se cierra', (

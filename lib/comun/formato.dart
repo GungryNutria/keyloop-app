@@ -1,3 +1,5 @@
+import 'reloj.dart';
+
 /// Formato de fechas es-MX sin `intl` (plan.md): `5 dic 2026` y `dic 2026`.
 const _meses = [
   'ene',
@@ -16,6 +18,36 @@ const _meses = [
 
 /// `5 dic 2026`
 String fechaCorta(DateTime f) => '${f.day} ${_meses[f.month - 1]} ${f.year}';
+
+const _dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+
+/// `vie 18 dic 2026`: hoy en la zona de las privadas (Monterrey, UTC-6 todo el año),
+/// aunque el teléfono esté en otra. Solo se muestra; ningún cobro sale de aquí.
+String hoyEnMonterrey() {
+  final f = ahora().toUtc().subtract(const Duration(hours: 6));
+  return '${_dias[f.weekday - 1]} ${fechaCorta(f)}';
+}
+
+/// De 150000 centavos a `$1,500.00`. Solo da formato: los importes salen de la API.
+String formatoMoneda(int centavos) {
+  final c = centavos.abs();
+  final pesos = '${c ~/ 100}'.replaceAllMapped(
+    RegExp(r'(?<=\d)(?=(\d{3})+$)'),
+    (_) => ',',
+  );
+  return '${centavos < 0 ? '-' : ''}\$$pesos.${'${c % 100}'.padLeft(2, '0')}';
+}
+
+/// De "00027781" a `0002 7781`, como en la tarjeta física.
+String numeroDeTag(String n) => RegExp(r'^\d{8}$').hasMatch(n)
+    ? '${n.substring(0, 4)} ${n.substring(4)}'
+    : n;
+
+/// [numeroDeTag] dentro de un texto: no se parte al cambiar de renglón.
+String numeroEnTexto(String n) => numeroDeTag(n).replaceAll(' ', '\u00A0');
+
+/// De "Ana López Ruiz" a "Ana".
+String primerNombre(String nombre) => nombre.trim().split(RegExp(r'\s+')).first;
 
 /// `dic 2026`
 String mesCorto(DateTime f) => '${_meses[f.month - 1]} ${f.year}';

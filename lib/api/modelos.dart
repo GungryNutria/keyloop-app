@@ -210,6 +210,10 @@ class Yo {
   final EstadoDocumento avisoPrivacidad;
   final EstadoDocumento terminos;
 
+  /// De quién son los datos que se están viendo.
+  TitularBreve? get titularActivo =>
+      titulares.where((t) => t.id == titularActivoId).firstOrNull;
+
   /// Lo que falta para ver datos, en el orden de `ResidenteGuard`; null si nada.
   Compuerta? get compuerta => switch (this) {
     _ when !avisoPrivacidad.aceptado => Compuerta.aceptarAviso,

@@ -68,6 +68,10 @@ TextStyle _mono(double size) => TextStyle(
   height: 1.3,
 );
 
+/// Con texto grande (130 % o más) lo que iba en dos columnas pasa a una.
+bool textoGrande(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(16) >= 16 * 1.3;
+
 /// El sistema pide menos movimiento ("Reducir movimiento" en iPhone, "Quitar
 /// animaciones" en Android).
 bool get reducirMovimiento {

@@ -14,11 +14,19 @@ enum EstadoVisible {
   sinPagos,
   suspendido,
   cubiertoPorCasa,
+
+  /// La caja todavía no lo activa.
+  sinActivar,
+
+  /// La caja revisa la anulación de un ticket: hoy no se puede pagar.
+  enRevision,
 }
+
+typedef EtiquetaVisible = ({EstadoVisible estado, String etiqueta});
 
 /// El estado de cobranza de un TAG o de la casa. [suspendido] manda sobre el enum,
 /// pero solo si ya está vigente.
-({EstadoVisible estado, String etiqueta}) etiquetaDeCobranza(
+EtiquetaVisible etiquetaDeCobranza(
   EstadoCobranza cobranza, {
   Suspendido? suspendido,
 }) {
@@ -45,16 +53,31 @@ enum EstadoVisible {
 }
 
 /// La etiqueta de un TAG: la de su cobranza, o de dónde viene el pago si lo cubre la casa.
-({EstadoVisible estado, String etiqueta}) etiquetaDelTag(TagResidente t) =>
-    t.sinCobro && !_suspendido(t)
+EtiquetaVisible etiquetaDelTag(TagResidente t) => t.sinCobro && !_suspendido(t)
     ? (estado: EstadoVisible.cubiertoPorCasa, etiqueta: 'Cubierto por la casa')
     : etiquetaDeCobranza(t.estadoCobranza, suspendido: t.suspendido);
+
+/// Todas las etiquetas de un TAG, en orden: la de siempre y las que se le suman.
+List<EtiquetaVisible> etiquetasDelTag(
+  TagResidente t, {
+  bool enRevision = false,
+}) => [
+  etiquetaDelTag(t),
+  if (t.estadoAdmin == EstadoAdmin.pendienteActivar)
+    (estado: EstadoVisible.sinActivar, etiqueta: 'SIN ACTIVAR'),
+  if (enRevision) (estado: EstadoVisible.enRevision, etiqueta: 'En revisión'),
+];
 
 bool _suspendido(TagResidente t) => t.suspendido?.vigente ?? false;
 
 /// Qué pasa en la pluma y qué hacer. [concepto] es lo que debe ese TAG, si debe.
-/// null si no hay nada que decir (lo cubre la casa).
-String? fraseDelTag(TagResidente t, [ConceptoAdeudo? concepto]) {
+/// null si no hay nada que decir (lo cubre la casa). Lo de [enRevision] no está en el
+/// portal: sale del diseño de la spec 055, sección 4.
+String? fraseDelTag(
+  TagResidente t, {
+  ConceptoAdeudo? concepto,
+  bool enRevision = false,
+}) {
   // Un TAG que la caja todavía no activa no abre, esté como esté su cobranza.
   if (t.estadoAdmin == EstadoAdmin.pendienteActivar) {
     return 'Aún no abre la pluma. Acércate a la caja.';
@@ -63,6 +86,16 @@ String? fraseDelTag(TagResidente t, [ConceptoAdeudo? concepto]) {
     return 'No abre la pluma ni genera cobro mientras esté suspendido.';
   }
   if (t.sinCobro) return null;
+  if (enRevision) {
+    const revision = 'La caja revisa la anulación de un ticket.';
+    return switch (t.estadoCobranza) {
+      EstadoCobranza.suspender => 'No abre la pluma. $revision',
+      EstadoCobranza.sinPago => revision,
+      EstadoCobranza.ok ||
+      EstadoCobranza.avisar ||
+      EstadoCobranza.moroso => 'Abre la pluma. $revision',
+    };
+  }
   switch (t.estadoCobranza) {
     case EstadoCobranza.suspender:
       return 'No abre la pluma. Paga para reactivarlo.';
@@ -87,3 +120,43 @@ String? avisoDePago(ConceptoAdeudo c) {
       ? null
       : 'Paga ${mesesDelConcepto(c.desdeMes, c.hastaMes)} a más tardar el ${diaDeApi(dia)}';
 }
+
+/// El último renglón de un TAG: "Debes $1,500.00", "No debes nada" o por qué no se
+/// puede pagar. null si lo cubre la casa.
+String? loQueDebeElTag(
+  TagResidente t, {
+  ConceptoAdeudo? concepto,
+  bool enRevision = false,
+}) {
+  if (t.sinCobro) return null;
+  if (enRevision) return 'Por ahora no se puede pagar.';
+  return concepto == null
+      ? 'No debes nada'
+      : 'Debes ${formatoMoneda(concepto.importeCentavos)}';
+}
+
+/// La tarjeta "Tu casa …", que solo sale si la casa debe.
+String fraseDeLaCasa(ConceptoAdeudo c) => switch (c.estadoCobranza) {
+  EstadoCobranza.suspender =>
+    'Tus TAGs no abren la pluma hasta que pagues la cuota de la casa.',
+  EstadoCobranza.moroso => '${avisoDePago(c) ?? 'Paga en la caja'}.',
+  EstadoCobranza.sinPago ||
+  EstadoCobranza.ok ||
+  EstadoCobranza.avisar => 'Aún no tiene pagos. Acércate a la caja.',
+};
+
+/// "Al vie 18 dic 2026 · 2 TAGs y cuota de la casa".
+String resumenDelAdeudo(Adeudo a) {
+  final tags = a.conceptos.where((c) => c.tipo == TipoConcepto.mensual).length;
+  final partes = [
+    if (tags > 0) tags == 1 ? '1 TAG' : '$tags TAGs',
+    if (a.casa != null) 'cuota de la casa',
+  ].join(' y ');
+  return ['Al ${hoyEnMonterrey()}', if (partes.isNotEmpty) partes].join(' · ');
+}
+
+/// "Demo Norte · Unidad 101".
+String privadaYUnidad(TitularBreve t) => [
+  t.privada.nombre,
+  if (t.unidad.isNotEmpty) 'Unidad ${t.unidad}',
+].join(' · ');
