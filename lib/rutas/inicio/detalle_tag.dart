@@ -12,6 +12,8 @@ import '../../comun/textos.dart';
 import '../../tema/tema.dart';
 import '../../tema/tokens.dart';
 import '../datos.dart';
+import '../pagos/como_pagar.dart';
+import '../pagos/oferta.dart';
 import 'tarjetas.dart';
 
 /// Un TAG: si abre la pluma, lo que debe y sus últimos pagos.
@@ -27,17 +29,27 @@ class DetalleTagPantalla extends StatefulWidget {
 class _DetalleTagPantallaState extends State<DetalleTagPantalla>
     with ConCargadores {
   late final _tag = Cargador<TagDetalle>(() => widget.datos.api.tag(widget.id));
-  late final _adeudo = Cargador<Adeudo>(() => widget.datos.api.adeudo());
+  late final _adeudo = Cargador<Adeudo>(
+    () => _pidiendo = widget.datos.api.adeudo(),
+  );
+  late final _oferta = Cargador<Oferta>(() async {
+    // Solo se pregunta cómo pagar si este TAG debe.
+    final suyo = (await _pidiendo).conceptos.any((c) => c.tagId == widget.id);
+    final api = widget.datos.api;
+    return suyo ? pedirOferta(api, api.inicio()) : const OfertaNada();
+  });
+  late Future<Adeudo> _pidiendo;
 
+  /// [_oferta] va después de [_adeudo], que pone [_pidiendo].
   @override
-  List<Cargador> get cargadores => [_tag, _adeudo];
+  List<Cargador> get cargadores => [_tag, _adeudo, _oferta];
 
   @override
   Listenable get recargarCon => widget.datos;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_tag, _adeudo]),
+    listenable: Listenable.merge([_tag, _adeudo, _oferta]),
     builder: (context, _) {
       final numero = _tag.datos?.tag.numero;
       return Scaffold(
@@ -57,8 +69,20 @@ class _DetalleTagPantallaState extends State<DetalleTagPantalla>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: Tk.md,
                 children: [
-                  _Estado(tag: detalle.tag, adeudo: _adeudo.datos),
-                  _DatosDelTag(detalle: detalle, adeudo: _adeudo),
+                  _Estado(
+                    tag: detalle.tag,
+                    adeudo: _adeudo.datos,
+                    enLinea: _oferta.datos?.enLinea ?? false,
+                  ),
+                  _DatosDelTag(
+                    detalle: detalle,
+                    adeudo: _adeudo,
+                    oferta: _oferta,
+                    alReintentar: () {
+                      _adeudo.recargar();
+                      _oferta.recargar();
+                    },
+                  ),
                   _UltimosPagos(detalle.ultimosPagos),
                 ],
               ),
@@ -71,9 +95,14 @@ class _DetalleTagPantallaState extends State<DetalleTagPantalla>
 }
 
 class _Estado extends StatelessWidget {
-  const _Estado({required this.tag, required this.adeudo});
+  const _Estado({
+    required this.tag,
+    required this.adeudo,
+    required this.enLinea,
+  });
   final TagResidente tag;
   final Adeudo? adeudo;
+  final bool enLinea;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +111,7 @@ class _Estado extends StatelessWidget {
       tag,
       concepto: adeudo?.conceptoDe(tag),
       enRevision: enRevision,
+      enLinea: enLinea,
     );
     return Card(
       child: Padding(
@@ -105,9 +135,16 @@ class _Estado extends StatelessWidget {
 }
 
 class _DatosDelTag extends StatelessWidget {
-  const _DatosDelTag({required this.detalle, required this.adeudo});
+  const _DatosDelTag({
+    required this.detalle,
+    required this.adeudo,
+    required this.oferta,
+    required this.alReintentar,
+  });
   final TagDetalle detalle;
   final Cargador<Adeudo> adeudo;
+  final Cargador<Oferta> oferta;
+  final VoidCallback alReintentar;
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +161,11 @@ class _DatosDelTag extends StatelessWidget {
               if (!t.sinCobro)
                 FilaDato(
                   etiqueta: 'Debes',
-                  contenido: _Debes(tag: t, adeudo: adeudo),
+                  contenido: _Debes(
+                    tag: t,
+                    adeudo: adeudo,
+                    alReintentar: alReintentar,
+                  ),
                 ),
               FilaDato(
                 etiqueta: 'Pagado hasta',
@@ -151,14 +192,10 @@ class _DatosDelTag extends StatelessWidget {
               ),
             ],
           ),
-          // T-6: aquí va el mismo botón de Inicio si hay pago en línea.
           if (adeudo.datos?.conceptoDe(t) != null)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(Tk.lg, Tk.xs, Tk.lg, Tk.lg),
-              child: AyudaDeCaja(
-                'Para pagar, acércate a la caja.',
-                enTarjeta: true,
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Tk.lg, 0, Tk.lg, Tk.lg),
+              child: ComoPagar(oferta: oferta, debe: true),
             ),
         ],
       ),
@@ -168,9 +205,14 @@ class _DatosDelTag extends StatelessWidget {
 
 /// Lo que debe el TAG. Si el adeudo no llegó lo dice: nunca "No debes nada".
 class _Debes extends StatelessWidget {
-  const _Debes({required this.tag, required this.adeudo});
+  const _Debes({
+    required this.tag,
+    required this.adeudo,
+    required this.alReintentar,
+  });
   final TagResidente tag;
   final Cargador<Adeudo> adeudo;
+  final VoidCallback alReintentar;
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +225,7 @@ class _Debes extends StatelessWidget {
               children: [
                 Text('No pudimos cargarlo.', style: Estilos.cuerpo),
                 TextButton(
-                  onPressed: adeudo.recargar,
+                  onPressed: alReintentar,
                   child: const Text('Reintentar'),
                 ),
               ],

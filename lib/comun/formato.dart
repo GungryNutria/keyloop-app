@@ -31,6 +31,32 @@ String hoyEnMonterrey() {
 /// `5 dic 2026`: el día de un instante en la zona de las privadas.
 String fechaEnMonterrey(DateTime f) => fechaCorta(_enMonterrey(f));
 
+/// `18:40`, en la zona de las privadas y no en la del teléfono.
+String horaEnMonterrey(DateTime f) => horaCorta(_enMonterrey(f));
+
+/// `mar 22 dic 2026 a las 18:40`: cuándo vence una referencia.
+String vencimiento(DateTime f) {
+  final m = _enMonterrey(f);
+  return '${_dias[m.weekday - 1]} ${fechaCorta(m)} a las ${horaCorta(m)}';
+}
+
+/// `mar 22 dic a las 18:40`: vence en 24 horas, el año sobra.
+String vencimientoCorto(DateTime f) {
+  final m = _enMonterrey(f);
+  return '${_diaYMes(m)} a las ${horaCorta(m)}';
+}
+
+/// `21 dic 2026, 19:20`
+String fechaYHora(DateTime f) =>
+    '${fechaEnMonterrey(f)}, ${horaEnMonterrey(f)}';
+
+/// `lun 21 dic, 19:20`
+String diaYHora(DateTime f) =>
+    '${_diaYMes(_enMonterrey(f))}, ${horaEnMonterrey(f)}';
+
+String _diaYMes(DateTime m) =>
+    '${_dias[m.weekday - 1]} ${m.day} ${_meses[m.month - 1]}';
+
 DateTime _enMonterrey(DateTime f) =>
     f.toUtc().subtract(const Duration(hours: 6));
 
@@ -43,6 +69,17 @@ String formatoMoneda(int centavos) {
   );
   return '${centavos < 0 ? '-' : ''}\$$pesos.${'${c % 100}'.padLeft(2, '0')}';
 }
+
+/// De 250600 centavos a `2506.00`, como lo acepta la app de un banco.
+String montoParaCopiar(int centavos) =>
+    '${centavos ~/ 100}.${'${centavos % 100}'.padLeft(2, '0')}';
+
+/// De "012180000123456789" a `0121 8000 0123 4567 89`: la CLABE y la referencia.
+String enGrupos(String s) => sinEspacios(
+  s,
+).replaceAllMapped(RegExp(r'.{4}(?=.)'), (m) => '${m[0]} ');
+
+String sinEspacios(String s) => s.replaceAll(RegExp(r'\s+'), '');
 
 /// De "00027781" a `0002 7781`, como en la tarjeta física.
 String numeroDeTag(String n) => RegExp(r'^\d{8}$').hasMatch(n)
@@ -76,6 +113,19 @@ String formatoCelular(String c) => RegExp(r'^\d{10}$').hasMatch(c)
 String celularOculto(String c) => RegExp(r'^\d{10}$').hasMatch(c)
     ? '${c.substring(0, 2)} •••• ${c.substring(6)}'
     : c;
+
+/// De "8100000031" a `81 •••• ••31`: a dónde va a llamar la oficina. Otro formato se
+/// oculta entero.
+String celularEnmascarado(String c) => RegExp(r'^\d{10}$').hasMatch(c)
+    ? '${c.substring(0, 2)} •••• ••${c.substring(8)}'
+    : c.replaceAll(RegExp('[0-9A-Za-z]'), '•');
+
+/// De "2026-12" y 1 a "2027-01".
+String sumarMeses(String mes, int n) {
+  final [a, m] = mes.split('-').map(int.parse).toList();
+  final total = a * 12 + m - 1 + n;
+  return '${total ~/ 12}-${'${total % 12 + 1}'.padLeft(2, '0')}';
+}
 
 /// De "2026-12-31" a `31 dic 2026`. Devuelve el texto tal cual si no tiene ese formato.
 String fechaDeApi(String iso) {
